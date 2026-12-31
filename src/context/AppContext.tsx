@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import type { User } from '@supabase/supabase-js';
 import { loadQuranMeta } from '../services/quranData';
 import {
@@ -22,6 +24,11 @@ import {
   signOutAccount,
   supabase,
 } from '../services/supabaseClient';
+import {
+  fetchOpenMeteoWeather,
+  reverseGeocodeLocation,
+  type WeatherState,
+} from '../services/weatherAndLocation';
 import type {
   AppPreferences,
   AppTab,
@@ -37,15 +44,24 @@ import type {
   ToolView,
 } from '../types';
 
+export type QuranViewMode = 'surahs' | 'juzs' | 'manzil' | 'pages' | 'special' | 'reader';
+
 export interface QuranNavTarget {
   surah: number;
   ayah?: number;
-  mode?: 'surah' | 'juz' | 'page' | 'special';
+  mode?: 'surah' | 'juz' | 'manzil' | 'page' | 'special';
   juz?: number;
+  manzil?: number;
   page?: number;
   specialId?: string;
   openInReader?: boolean;
   nonce?: number;
+}
+
+interface NavSnapshot {
+  tab: AppTab;
+  toolView: ToolView;
+  quranViewMode: QuranViewMode;
 }
 
 interface AppContextValue {
@@ -55,6 +71,10 @@ interface AppContextValue {
   setActiveTab: (tab: AppTab) => void;
   toolView: ToolView;
   setToolView: (view: ToolView) => void;
+  quranViewMode: QuranViewMode;
+  setQuranViewMode: (view: QuranViewMode) => void;
+  canGoBack: boolean;
+  navigateBack: () => void;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   quranTarget: QuranNavTarget;
@@ -79,6 +99,10 @@ interface AppContextValue {
   ramadan: RamadanTrackerState;
   updateRamadanDay: (day: number, patch: Partial<RamadanDayLog>) => void;
   isOnline: boolean;
+  weather: WeatherState;
+  refreshWeather: () => void;
+  locating: boolean;
+  detectMyLocation: () => void;
   toast: string | null;
   showToast: (msg: string) => void;
   // Auth & Cloud Sync
@@ -98,9 +122,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [meta, setMeta] = useState<QuranMeta | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<AppTab>('home');
-  const [toolView, setToolView] = useState<ToolView>('hub');
+  const [activeTab, setActiveTabState] = useState<AppTab>('home');
+  const [toolView, setToolViewState] = useState<ToolView>('hub');
+  const [quranViewMode, setQuranViewModeState] = useState<QuranViewMode>('surahs');
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Navigation history stack synced with Browser History & Android Hardware Back
+  const navStackRef = useRef<NavSnapshot[]>([{ tab: 'home', toolView: 'hub', quranViewMode: 'surahs' }]);
+  const [stackDepth, setStackDepth] = useState(1);
+  const lastExitPressRef = useRef<number>(0);
 
   const [preferences, setPreferences] = useState<AppPreferences>(() => loadPreferences());
   const [lastRead, setLastRead] = useState<LastReadState>(() => loadLastRead());
@@ -119,6 +149,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [weather, setWeather] = useState<WeatherState>({
+    loading: false,
+    data: null,
+    unavailableReason: null,
+  });
+  const [locating, setLocating] = useState(false);
+
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -135,6 +172,175 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
+  const pushNavState = useCallback((next: NavSnapshot) => {
+    const cur = navStackRef.current[navStackRef.current.length - 1];
+    if (
+      cur &&
+      cur.tab === next.tab &&
+      cur.toolView === next.toolView &&
+      cur.quranViewMode === next.quranViewMode
+    ) {
+      return;
+    }
+    const updated = [...navStackRef.current, next].slice(-30);
+    navStackRef.current = updated;
+    setStackDepth(updated.length);
+    setActiveTabState(next.tab);
+    setToolViewState(next.toolView);
+    setQuranViewModeState(next.quranViewMode);
+    try {
+      window.history.pushState({ ntNav: next, depth: updated.length }, '');
+    } catch {
+      // Ignore history restrictions in sandboxed iframes
+    }
+  }, []);
+
+  const setActiveTab = useCallback(
+    (tab: AppTab) => {
+      const cur = navStackRef.current[navStackRef.current.length - 1] || {
+        tab: 'home' as AppTab,
+        toolView: 'hub' as ToolView,
+        quranViewMode: 'surahs' as QuranViewMode,
+      };
+      pushNavState({
+        tab,
+        toolView: tab === 'tools' ? 'hub' : cur.toolView,
+        quranViewMode: tab === 'quran' ? (cur.quranViewMode === 'reader' ? 'surahs' : cur.quranViewMode) : cur.quranViewMode,
+      });
+    },
+    [pushNavState]
+  );
+
+  const setToolView = useCallback(
+    (view: ToolView) => {
+      const cur = navStackRef.current[navStackRef.current.length - 1] || {
+        tab: 'tools' as AppTab,
+        toolView: 'hub' as ToolView,
+        quranViewMode: 'surahs' as QuranViewMode,
+      };
+      pushNavState({ tab: 'tools', toolView: view, quranViewMode: cur.quranViewMode });
+    },
+    [pushNavState]
+  );
+
+  const setQuranViewMode = useCallback(
+    (view: QuranViewMode) => {
+      const cur = navStackRef.current[navStackRef.current.length - 1] || {
+        tab: 'quran' as AppTab,
+        toolView: 'hub' as ToolView,
+        quranViewMode: 'surahs' as QuranViewMode,
+      };
+      pushNavState({ tab: 'quran', toolView: cur.toolView, quranViewMode: view });
+    },
+    [pushNavState]
+  );
+
+  const popInternalNav = useCallback((): boolean => {
+    if (drawerOpen) {
+      setDrawerOpen(false);
+      return true;
+    }
+    if (navStackRef.current.length > 1) {
+      const nextStack = navStackRef.current.slice(0, -1);
+      navStackRef.current = nextStack;
+      setStackDepth(nextStack.length);
+      const prev = nextStack[nextStack.length - 1];
+      setActiveTabState(prev.tab);
+      setToolViewState(prev.toolView);
+      setQuranViewModeState(prev.quranViewMode);
+      return true;
+    }
+    // Fallback if at root of a non-home tab
+    if (activeTab !== 'home') {
+      const homeSnap: NavSnapshot = { tab: 'home', toolView: 'hub', quranViewMode: 'surahs' };
+      navStackRef.current = [homeSnap];
+      setStackDepth(1);
+      setActiveTabState('home');
+      setToolViewState('hub');
+      setQuranViewModeState('surahs');
+      return true;
+    }
+    return false;
+  }, [drawerOpen, activeTab]);
+
+  const navigateBack = useCallback(() => {
+    if (drawerOpen) {
+      setDrawerOpen(false);
+      return;
+    }
+    if (navStackRef.current.length > 1) {
+      popInternalNav();
+    } else if (activeTab !== 'home') {
+      setActiveTabState('home');
+      setToolViewState('hub');
+    }
+  }, [drawerOpen, popInternalNav, activeTab]);
+
+  const drawerOpenRef = useRef(drawerOpen);
+  drawerOpenRef.current = drawerOpen;
+
+  // Seed initial browser history entry strictly once on mount
+  useEffect(() => {
+    try {
+      window.history.replaceState({ ntNav: navStackRef.current[0], depth: 1 }, '');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Listen for Browser Back (`popstate`)
+  useEffect(() => {
+    const onPopState = (ev: PopStateEvent) => {
+      if (drawerOpenRef.current) {
+        setDrawerOpen(false);
+        return;
+      }
+      const stateNav = ev.state?.ntNav as NavSnapshot | undefined;
+      if (stateNav) {
+        if (navStackRef.current.length > 1) {
+          navStackRef.current = navStackRef.current.slice(0, -1);
+          setStackDepth(navStackRef.current.length);
+        }
+        setActiveTabState(stateNav.tab);
+        setToolViewState(stateNav.toolView);
+        setQuranViewModeState(stateNav.quranViewMode);
+      } else {
+        popInternalNav();
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [popInternalNav]);
+
+  // Android Hardware / System Gesture Back Button Listener
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let listenerHandle: { remove: () => Promise<void> } | null = null;
+    CapApp.addListener('backButton', () => {
+      const handled = popInternalNav();
+      if (!handled) {
+        const now = Date.now();
+        if (now - lastExitPressRef.current < 2200) {
+          CapApp.exitApp();
+        } else {
+          lastExitPressRef.current = now;
+          showToast('Press Back again to exit Noor-e-Tilawat.');
+        }
+      }
+    })
+      .then((h) => {
+        listenerHandle = h;
+      })
+      .catch(() => {});
+
+    return () => {
+      if (listenerHandle) {
+        listenerHandle.remove().catch(() => {});
+      }
+    };
+  }, [popInternalNav, showToast]);
+
   // Load verified Quran metadata on mount
   useEffect(() => {
     loadQuranMeta()
@@ -147,7 +353,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute('data-theme', preferences.theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', preferences.theme === 'night' ? '#061712' : '#063729');
+      metaTheme.setAttribute('content', preferences.theme === 'night' ? '#051614' : '#052922');
     }
   }, [preferences.theme]);
 
@@ -162,6 +368,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('offline', onDown);
     };
   }, []);
+
+  // Live Weather Fetch (Open-Meteo — graceful unavailable state when offline or error)
+  const refreshWeather = useCallback(() => {
+    if (!navigator.onLine) {
+      setWeather({
+        loading: false,
+        data: null,
+        unavailableReason: 'Weather unavailable while offline.',
+      });
+      return;
+    }
+    setWeather((prev) => ({ ...prev, loading: true, unavailableReason: null }));
+    fetchOpenMeteoWeather(preferences.location.latitude, preferences.location.longitude)
+      .then((data) => {
+        setWeather({ loading: false, data, unavailableReason: null });
+      })
+      .catch(() => {
+        setWeather({
+          loading: false,
+          data: null,
+          unavailableReason: 'Live weather currently unavailable.',
+        });
+      });
+  }, [preferences.location.latitude, preferences.location.longitude]);
+
+  useEffect(() => {
+    refreshWeather();
+  }, [refreshWeather, isOnline]);
 
   // Persist local state
   useEffect(() => saveJson('preferences', preferences), [preferences]);
@@ -315,17 +549,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [scheduleAutoSync]
   );
 
-  const openQuran = useCallback((target: QuranNavTarget) => {
-    setQuranTarget(target);
-    setActiveTab('quran');
-    setDrawerOpen(false);
-  }, []);
+  // Automatic GPS location detection with reverse geocoding + exact IANA timezone
+  const detectMyLocation = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      showToast('GPS location is unavailable on this device. Please select your city manually.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const detected = await reverseGeocodeLocation(pos.coords.latitude, pos.coords.longitude);
+          updatePreferences({ location: detected });
+          showToast(`Location updated to ${detected.city}, ${detected.country} (${detected.timeZone}).`);
+        } catch {
+          updatePreferences({
+            location: {
+              city: `GPS ${pos.coords.latitude.toFixed(2)}°, ${pos.coords.longitude.toFixed(2)}°`,
+              country: 'Detected Location',
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+              mode: 'auto',
+            },
+          });
+          showToast('Prayer times updated for your GPS coordinates.');
+        } finally {
+          setLocating(false);
+        }
+      },
+      () => {
+        setLocating(false);
+        showToast('Location permission denied or unavailable. Manual city selection remains active.');
+      },
+      { enableHighAccuracy: false, timeout: 10000 }
+    );
+  }, [showToast, updatePreferences]);
 
-  const openTool = useCallback((view: ToolView) => {
-    setToolView(view);
-    setActiveTab('tools');
-    setDrawerOpen(false);
-  }, []);
+  const openQuran = useCallback(
+    (target: QuranNavTarget) => {
+      const targetView: QuranViewMode = target.openInReader
+        ? 'reader'
+        : target.mode === 'juz'
+        ? 'juzs'
+        : target.mode === 'manzil'
+        ? 'manzil'
+        : target.mode === 'page'
+        ? 'reader'
+        : target.mode === 'special' && target.specialId
+        ? 'reader'
+        : target.ayah
+        ? 'reader'
+        : 'surahs';
+
+      setQuranTarget({ ...target, nonce: Date.now() });
+      const cur = navStackRef.current[navStackRef.current.length - 1] || {
+        tab: 'home' as AppTab,
+        toolView: 'hub' as ToolView,
+        quranViewMode: 'surahs' as QuranViewMode,
+      };
+      pushNavState({ tab: 'quran', toolView: cur.toolView, quranViewMode: targetView });
+      setDrawerOpen(false);
+    },
+    [pushNavState]
+  );
+
+  const openTool = useCallback(
+    (view: ToolView) => {
+      const cur = navStackRef.current[navStackRef.current.length - 1] || {
+        tab: 'home' as AppTab,
+        toolView: 'hub' as ToolView,
+        quranViewMode: 'surahs' as QuranViewMode,
+      };
+      pushNavState({ tab: 'tools', toolView: view, quranViewMode: cur.quranViewMode });
+      setDrawerOpen(false);
+    },
+    [pushNavState]
+  );
 
   const markReadPosition = useCallback(
     (surah: number, ayah: number, page: number, juz: number, countAsProgress = true) => {
@@ -524,6 +824,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveTab,
       toolView,
       setToolView,
+      quranViewMode,
+      setQuranViewMode,
+      canGoBack: stackDepth > 1 || activeTab !== 'home',
+      navigateBack,
       drawerOpen,
       setDrawerOpen,
       quranTarget,
@@ -548,6 +852,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ramadan,
       updateRamadanDay,
       isOnline,
+      weather,
+      refreshWeather,
+      locating,
+      detectMyLocation,
       toast,
       showToast,
       user,
@@ -563,7 +871,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       meta,
       metaError,
       activeTab,
+      setActiveTab,
       toolView,
+      setToolView,
+      quranViewMode,
+      setQuranViewMode,
+      stackDepth,
+      navigateBack,
       drawerOpen,
       quranTarget,
       openQuran,
@@ -587,6 +901,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ramadan,
       updateRamadanDay,
       isOnline,
+      weather,
+      refreshWeather,
+      locating,
+      detectMyLocation,
       toast,
       showToast,
       user,

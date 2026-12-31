@@ -2,6 +2,7 @@ export type AppTab = 'home' | 'quran' | 'audio' | 'tools' | 'settings';
 
 export type ToolView =
   | 'hub'
+  | 'manzil'
   | 'prayer'
   | 'qibla'
   | 'calendar'
@@ -35,6 +36,8 @@ export type CalculationMethodId =
   | 'MoonsightingCommittee';
 
 export type AsrMethodId = 'Hanafi' | 'Shafi';
+export type CommunityPreferenceId = 'none' | 'sunni' | 'deobandi' | 'sunni-barelvi';
+export type TemperatureUnit = 'C' | 'F';
 
 export interface SurahMeta {
   number: number;
@@ -132,6 +135,7 @@ export interface LocationConfig {
   country: string;
   latitude: number;
   longitude: number;
+  timeZone: string;
   mode: 'auto' | 'manual';
 }
 
@@ -160,6 +164,8 @@ export interface AppPreferences {
   audioTranslationReciterId: string | null;
   calculationMethod: CalculationMethodId;
   asrMethod: AsrMethodId;
+  communityPreference: CommunityPreferenceId;
+  temperatureUnit: TemperatureUnit;
   hijriOffset: number; // -2..+2
   adhanId: string;
   prayerReminders: PrayerReminderConfig;

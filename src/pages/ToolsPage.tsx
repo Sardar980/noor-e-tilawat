@@ -12,14 +12,17 @@ import {
   Heart,
   MoonStar,
   Shield,
+  ShieldCheck,
   Sparkles,
   Star,
   User,
 } from 'lucide-react';
+import { BrandFooter } from '../components/BrandFooter';
 import { useApp } from '../context/AppContext';
 import type { ToolView } from '../types';
 import { AccountSyncView, PrivacyAndSourcesView } from './AccountAndSettings';
 import { AudioPage } from './AudioPage';
+import { ManzilView } from './ManzilPage';
 import { HijriCalendarView, PrayerTimesView, QiblaCompassView } from './PrayerQiblaViews';
 import {
   AsmaUlHusnaView,
@@ -42,11 +45,19 @@ const TOOL_ITEMS: Array<{
   icon: React.ReactNode;
 }> = [
   {
+    view: 'manzil',
+    titleEn: 'Manzil — All 7 Divisions',
+    titleUr: 'منزل (مکمل ۷ منازل)',
+    descEn: 'Complete 7-day Quran Manzil divisions with Arabic, Urdu & Audio',
+    descUr: 'قرآنِ پاک کی تمام ۷ مستند منازل ترجمہ اور آڈیو کے ساتھ',
+    icon: <ShieldCheck size={21} />,
+  },
+  {
     view: 'prayer',
     titleEn: 'Prayer Times & Adhan',
     titleUr: 'اوقاتِ نماز اور اذان',
-    descEn: 'Daily & monthly schedules, countdown & Adhan audio',
-    descUr: 'روزانہ و ماہانہ شیڈول اور اذان کی ترتیبات',
+    descEn: '5 daily prayers, Adhan audio, Asr methods & community preferences',
+    descUr: 'پانچ نمازیں، اذان آڈیو اور اوقاتِ نماز کی ترتیبات',
     icon: <Clock size={21} />,
   },
   {
@@ -69,7 +80,7 @@ const TOOL_ITEMS: Array<{
     view: 'special',
     titleEn: 'Special & Daily Surahs',
     titleUr: 'مقبول اور روزانہ سورتیں',
-    descEn: 'Yaseen, Rahman, Mulk, Waqiah, Kahf, Manzil & 4 Quls',
+    descEn: 'Yaseen, Rahman, Mulk, Waqiah, Kahf, Ruqyah Manzil & 4 Quls',
     descUr: 'یٰس، الرحمٰن، الملک، الکہف، منزل، چاروں قل',
     icon: <Sparkles size={21} />,
   },
@@ -149,7 +160,7 @@ const TOOL_ITEMS: Array<{
     view: 'account',
     titleEn: 'Account & Cloud Sync',
     titleUr: 'اکاؤنٹ اور کلاؤڈ سنک',
-    descEn: 'Optional login to sync progress across devices',
+    descEn: 'Optional Email/Password login & Guest Mode',
     descUr: 'اختیاری لاگ ان اور ڈیٹا سنکرونائزیشن',
     icon: <User size={21} />,
   },
@@ -164,15 +175,15 @@ const TOOL_ITEMS: Array<{
 ];
 
 export function ToolsPage() {
-  const { toolView, setToolView, preferences } = useApp();
+  const { toolView, setToolView, navigateBack, preferences } = useApp();
   const isUr = preferences.language === 'ur';
 
   if (toolView === 'downloads') {
     return (
       <div>
         <div className="page-container" style={{ paddingBottom: 0 }}>
-          <button className="btn btn-sm" onClick={() => setToolView('hub')}>
-            <ArrowLeft size={15} /> {isUr ? 'تمام اسلامی ٹولز' : 'All Islamic Tools'}
+          <button id="btn-tools-back" className="btn btn-sm" onClick={navigateBack}>
+            <ArrowLeft size={15} /> {isUr ? 'واپس' : 'Back'}
           </button>
         </div>
         <AudioPage initialSection="downloads" />
@@ -192,8 +203,8 @@ export function ToolsPage() {
             </h1>
             <p className="section-subtitle">
               {isUr
-                ? 'نماز، قبلہ، ہجری کیلنڈر، تسبیح، اسماء الحسنیٰ، دعائیں، زکوٰۃ، رمضان اور مستند علم'
-                : 'Prayer Times, Adhan, Qibla, Hijri Calendar, Tasbeeh, Asma-ul-Husna, Duas, Zakat, Ramadan & Guides'}
+                ? 'منزل، نماز، قبلہ، ہجری کیلنڈر، تسبیح، اسماء الحسنیٰ، دعائیں، زکوٰۃ، رمضان اور مستند علم'
+                : 'Manzil, Prayer Times, Adhan, Qibla, Hijri Calendar, Tasbeeh, Asma-ul-Husna, Duas, Zakat, Ramadan & Guides'}
             </p>
           </div>
 
@@ -215,18 +226,21 @@ export function ToolsPage() {
               </button>
             ))}
           </div>
+
+          <BrandFooter />
         </>
       ) : (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <button id="btn-tools-back" className="btn btn-sm" onClick={() => setToolView('hub')}>
-              <ArrowLeft size={15} /> {isUr ? 'واپس' : 'All Tools'}
+            <button id="btn-tools-back" className="btn btn-sm" onClick={navigateBack}>
+              <ArrowLeft size={15} /> {isUr ? 'واپس' : 'Back'}
             </button>
             <h1 style={{ margin: 0, fontSize: '1.3rem' }}>
               {activeMeta ? (isUr ? activeMeta.titleUr : activeMeta.titleEn) : 'Islamic Tool'}
             </h1>
           </div>
 
+          {toolView === 'manzil' && <ManzilView />}
           {toolView === 'prayer' && <PrayerTimesView />}
           {toolView === 'qibla' && <QiblaCompassView />}
           {toolView === 'calendar' && <HijriCalendarView />}

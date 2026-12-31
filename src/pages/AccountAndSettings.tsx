@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Cloud,
   CloudDownload,
   CloudUpload,
   Download,
@@ -13,12 +12,12 @@ import {
   Upload,
   User as UserIcon,
 } from 'lucide-react';
+import { BrandFooter } from '../components/BrandFooter';
 import { useApp } from '../context/AppContext';
 import { TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../services/quranData';
 import {
   sendPasswordReset,
   signInWithEmail,
-  signInWithGoogle,
   signUpWithEmail,
 } from '../services/supabaseClient';
 import type { TafsirEdition, TranslationEdition } from '../types';
@@ -66,23 +65,6 @@ export function AccountSyncView() {
     }
   };
 
-  const handleGoogle = async () => {
-    setFormMsg(null);
-    setSubmitting(true);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setFormMsg({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? `Google Sign-In unavailable (${err.message}). Ensure Google OAuth is enabled in Supabase Auth settings, or use Email & Password / Guest Mode.`
-            : 'Google Sign-In could not start.',
-      });
-      setSubmitting(false);
-    }
-  };
-
   if (authLoading) {
     return <div className="card">Checking account session...</div>;
   }
@@ -96,7 +78,7 @@ export function AccountSyncView() {
             {isUr ? 'اختیاری اکاؤنٹ اور کلاؤڈ سنکرونائزیشن' : 'Optional Account & Cross-Device Cloud Sync'}
           </h2>
           <p className="section-subtitle">
-            Quran reading, audio recitations, bookmarks, Tasbeeh, and prayer times work 100% in Guest Mode without signing up. Sign in only if you want cloud backup and multi-device restore.
+            Quran reading, audio recitations, Manzil, bookmarks, Tasbeeh, and prayer times work 100% in Guest Mode without registration. Sign in with Email &amp; Password only if you want cloud backup across devices.
           </p>
         </div>
         <span className={`status-pill ${user ? 'online' : 'gold'}`}>
@@ -111,7 +93,6 @@ export function AccountSyncView() {
           </p>
         </div>
       ) : user ? (
-        /* Signed-in Cloud Sync Dashboard */
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -182,7 +163,6 @@ export function AccountSyncView() {
           </p>
         </div>
       ) : (
-        /* Sign In / Create Account / Reset Form */
         <div className="card" style={{ maxWidth: 520, width: '100%' }}>
           <div className="segmented" style={{ marginBottom: 16 }}>
             <button id="tab-auth-login" className={`segmented-btn ${mode === 'login' ? 'active' : ''}`} onClick={() => { setMode('login'); setFormMsg(null); }}>
@@ -265,18 +245,6 @@ export function AccountSyncView() {
               </span>
             </button>
           </form>
-
-          <div style={{ margin: '14px 0', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>— OR —</div>
-
-          <button
-            id="btn-auth-google"
-            className="btn"
-            style={{ width: '100%' }}
-            onClick={handleGoogle}
-            disabled={submitting || !isOnline}
-          >
-            <Cloud size={16} /> Continue with Google Sign-In
-          </button>
         </div>
       )}
     </div>
@@ -294,23 +262,24 @@ export function PrivacyAndSourcesView() {
           Noor-e-Tilawat is designed with a local-first, privacy-respecting architecture:
         </p>
         <ul style={{ margin: 0, paddingLeft: 20, fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <li><strong>No mandatory account:</strong> You can read the complete Quran, listen to verified recitations, calculate prayer times, use the Qibla compass, and track Tasbeeh completely anonymously in Guest Mode.</li>
-          <li><strong>Location privacy:</strong> GPS coordinates (only when explicitly granted by you) are used strictly on-device to compute astronomical prayer times and Qibla direction. Manual city selection works without any location permission.</li>
-          <li><strong>Optional Cloud Sync:</strong> If you choose to create an account, only your Quran bookmarks, reading progress, preferences, Tasbeeh counts, and Ramadan tracker are synced to Supabase PostgreSQL protected by strict Row Level Security (only your authenticated account can read or modify your rows).</li>
+          <li><strong>No mandatory account:</strong> You can read the complete Quran, Manzil, listen to verified recitations, calculate prayer times, use the Qibla compass, and track Tasbeeh completely anonymously in Guest Mode.</li>
+          <li><strong>Location privacy:</strong> GPS coordinates (only when explicitly granted by you) are used to compute astronomical prayer times, Qibla direction, local timezone, and optional Open-Meteo weather. Manual city selection works without any location permission.</li>
+          <li><strong>Optional Cloud Sync:</strong> If you choose to create an Email/Password account, only your Quran bookmarks, reading progress, preferences, Tasbeeh counts, and Ramadan tracker are synced to Supabase PostgreSQL protected by strict Row Level Security.</li>
           <li><strong>No intrusive tracking or ad networks:</strong> Noor-e-Tilawat contains zero third-party ad trackers and never sells user data.</li>
         </ul>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h2 className="section-title">Verified Quran, Translation, Tafseer & Audio Sources</h2>
+        <h2 className="section-title">Verified Quran, Translation, Tafseer, Weather &amp; Audio Sources</h2>
         <ul style={{ margin: 0, paddingLeft: 20, fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <li><strong>Holy Quran Uthmani Script:</strong> Verified 114 Surahs / 6,236 Ayahs from Tanzil.net / AlQuran.cloud (`quran-uthmani`).</li>
-          <li><strong>Urdu & English Translations:</strong> Maulana Fateh Muhammad Jalandhry (`ur.jalandhry`), Maulana Muhammad Junagarhi (`ur.junagarhi`), Imam Ahmed Raza Khan Kanz ul Iman (`ur.kanzuliman`), and Sahih International (`en.sahih`) via AlQuran.cloud.</li>
+          <li><strong>Holy Quran Uthmani Script &amp; 7 Manzil Divisions:</strong> Verified 114 Surahs / 6,236 Ayahs / 7 Manzils from Tanzil.net / AlQuran.cloud (`quran-uthmani`).</li>
+          <li><strong>Urdu &amp; English Translations:</strong> Maulana Fateh Muhammad Jalandhry (`ur.jalandhry`), Maulana Muhammad Junagarhi (`ur.junagarhi`), Imam Ahmed Raza Khan Kanz ul Iman (`ur.kanzuliman`), and Sahih International (`en.sahih`) via AlQuran.cloud.</li>
           <li><strong>Tafseer Sources:</strong> Urdu Tafsir Ibn Kathir (`ur-tafseer-ibn-e-kaseer`), Urdu Tafsir Bayan ul Quran by Dr. Israr Ahmad (`ur-tafsir-bayan-ul-quran`), and English Tafsir Ibn Kathir via Quran.com / open-source `spa5k/tafsir_api` jsDelivr CDN.</li>
-          <li><strong>Quran Audio Reciters:</strong> Verified Ayah-by-Ayah recordings via EveryAyah.com and complete Surah recordings (including Qari Syed Sadaqat Ali from Pakistan & Sudais/Shuraim with Urdu) via QuranicAudio.com.</li>
+          <li><strong>Quran Audio Reciters:</strong> Verified Ayah-by-Ayah recordings via EveryAyah.com and complete Surah recordings (including Qari Syed Sadaqat Ali from Pakistan &amp; Sudais/Shuraim with Urdu) via QuranicAudio.com.</li>
           <li><strong>Adhan Audio:</strong> Verified traditional Adhan recordings (Makkah, Madinah, Al-Aqsa, Mishary Alafasy) from AlAdhan.com CDN, bundled offline.</li>
+          <li><strong>Live Weather &amp; Timezone:</strong> Open-Meteo open-source forecast API (`api.open-meteo.com`) + OpenStreetMap Nominatim reverse geocoding when GPS is granted.</li>
           <li><strong>Fonts:</strong> Noto Nastaliq Urdu, Amiri Quran, and Scheherazade New under the SIL Open Font License (OFL 1.1).</li>
-          <li><strong>Astronomical Calculations:</strong> `adhan` open-source astronomical prayer & Qibla library.</li>
+          <li><strong>Astronomical Calculations:</strong> `adhan` open-source astronomical prayer &amp; Qibla library.</li>
         </ul>
       </div>
     </div>
@@ -395,7 +364,7 @@ export function SettingsPage() {
               style={{ flex: 1 }}
               onClick={() => updatePreferences({ theme: 'day' })}
             >
-              <Sun size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> Day Ivory
+              <Sun size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> Day Cream
             </button>
             <button
               className={`segmented-btn ${preferences.theme === 'night' ? 'active' : ''}`}
@@ -417,22 +386,30 @@ export function SettingsPage() {
             max={44}
             value={preferences.arabicFontSize}
             onChange={(e) => updatePreferences({ arabicFontSize: Number(e.target.value) })}
-            style={{ width: '100%', marginTop: 10, accentColor: '#0d543e' }}
+            style={{ width: '100%', marginTop: 10, accentColor: '#0d5849' }}
           />
         </div>
 
         <div>
           <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-            Urdu Nastaleeq Font Size ({preferences.urduFontSize}px)
+            Weather Unit (°C / °F)
           </label>
-          <input
-            type="range"
-            min={16}
-            max={30}
-            value={preferences.urduFontSize}
-            onChange={(e) => updatePreferences({ urduFontSize: Number(e.target.value) })}
-            style={{ width: '100%', marginTop: 10, accentColor: '#0d543e' }}
-          />
+          <div className="segmented" style={{ marginTop: 6, width: '100%' }}>
+            <button
+              className={`segmented-btn ${preferences.temperatureUnit === 'C' ? 'active' : ''}`}
+              style={{ flex: 1 }}
+              onClick={() => updatePreferences({ temperatureUnit: 'C' })}
+            >
+              Celsius (°C)
+            </button>
+            <button
+              className={`segmented-btn ${preferences.temperatureUnit === 'F' ? 'active' : ''}`}
+              style={{ flex: 1 }}
+              onClick={() => updatePreferences({ temperatureUnit: 'F' })}
+            >
+              Fahrenheit (°F)
+            </button>
+          </div>
         </div>
       </div>
 
@@ -490,7 +467,7 @@ export function SettingsPage() {
       {/* Local Data Backup & Restore + Privacy */}
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h3 className="section-title">Local Backup, Restore & Privacy</h3>
+          <h3 className="section-title">Local Backup, Restore &amp; Privacy</h3>
           <p className="section-subtitle">Export all bookmarks, progress, Tasbeeh, and preferences to a JSON file anytime.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -502,10 +479,12 @@ export function SettingsPage() {
             <input type="file" accept="application/json" style={{ display: 'none' }} onChange={handleRestoreFile} />
           </label>
           <button className="btn btn-sm" onClick={() => openTool('privacy')}>
-            <Shield size={14} /> Privacy & Sources
+            <Shield size={14} /> Privacy &amp; Sources
           </button>
         </div>
       </div>
+
+      <BrandFooter />
     </div>
   );
 }

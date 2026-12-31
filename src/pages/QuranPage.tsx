@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Bookmark,
   BookOpen,
   CheckCircle2,
@@ -7,7 +8,6 @@ import {
   ChevronRight,
   Eye,
   FileText,
-  Layers,
   Minus,
   Pause,
   Play,
@@ -20,6 +20,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { useAudio } from '../context/AudioContext';
 import { JUZ_NAMES } from '../data/islamicContent';
+import { SEVEN_MANZILS } from '../data/manzils';
 import { getReciterById, VERIFIED_RECITERS } from '../data/reciters';
 import { SPECIAL_SELECTIONS } from '../data/specialSurahs';
 import {
@@ -32,6 +33,7 @@ import {
   TRANSLATION_EDITIONS,
 } from '../services/quranData';
 import type { AyahRecord, ReadingMode, TafsirEdition, TranslationEdition } from '../types';
+import { ManzilView } from './ManzilPage';
 
 interface DisplayedVerse {
   surah: number;
@@ -47,6 +49,9 @@ export function QuranPage() {
     meta,
     quranTarget,
     openQuran,
+    quranViewMode,
+    setQuranViewMode,
+    navigateBack,
     preferences,
     updatePreferences,
     markReadPosition,
@@ -68,7 +73,6 @@ export function QuranPage() {
 
   const isUr = preferences.language === 'ur';
 
-  const [viewMode, setViewMode] = useState<'reader' | 'surahs' | 'juzs' | 'pages' | 'special'>('surahs');
   const [searchQuery, setSearchQuery] = useState('');
   const [revelationFilter, setRevelationFilter] = useState<'all' | 'Meccan' | 'Medinan'>('all');
 
@@ -77,9 +81,13 @@ export function QuranPage() {
   const [loadingText, setLoadingText] = useState(true);
 
   // Active reading context
-  const [readerMode, setReaderMode] = useState<'surah' | 'juz' | 'page' | 'special'>(quranTarget.mode || 'surah');
+  const [readerMode, setReaderMode] = useState<'surah' | 'juz' | 'manzil' | 'page' | 'special'>(
+    quranTarget.mode || 'surah'
+  );
   const [activeSurah, setActiveSurah] = useState<number>(quranTarget.surah || 1);
   const [activeJuz, setActiveJuz] = useState<number>(quranTarget.juz || 1);
+  const [activeManzil, setActiveManzil] = useState<number>(quranTarget.manzil || 1);
+  const [manzilSurahFilter, setManzilSurahFilter] = useState<number | 'all'>('all');
   const [activePage, setActivePage] = useState<number>(quranTarget.page || 1);
   const [activeSpecialId, setActiveSpecialId] = useState<string>(quranTarget.specialId || 'surah-yaseen');
   const [jumpAyah, setJumpAyah] = useState<number>(quranTarget.ayah || 1);
@@ -89,26 +97,32 @@ export function QuranPage() {
   const [tafsirCache, setTafsirCache] = useState<Record<string, { ayahs: Record<string, string>; source: string; error?: string }>>({});
   const [tafsirLoading, setTafsirLoading] = useState(false);
 
-  // Sync external navigation targets (e.g. Resume Reading, Popular Surah click, Drawer)
+  // Sync external navigation targets (Resume Reading, Manzil, Popular Surah, Drawer)
   useEffect(() => {
     if (!quranTarget.nonce) return;
-    if (quranTarget.mode === 'juz' && quranTarget.juz) {
+    if (quranTarget.mode === 'manzil' && quranTarget.manzil) {
+      setReaderMode('manzil');
+      setActiveManzil(quranTarget.manzil);
+      const mInfo = SEVEN_MANZILS[quranTarget.manzil - 1];
+      setManzilSurahFilter(mInfo ? mInfo.startSurah : 'all');
+      setOpenTafsirKey(null);
+    } else if (quranTarget.mode === 'juz' && quranTarget.juz) {
       setReaderMode('juz');
       setActiveJuz(quranTarget.juz);
-      setViewMode(quranTarget.openInReader ? 'reader' : 'juzs');
+      setOpenTafsirKey(null);
     } else if (quranTarget.mode === 'page' && quranTarget.page) {
       setReaderMode('page');
       setActivePage(quranTarget.page);
-      setViewMode('reader');
+      setOpenTafsirKey(null);
     } else if (quranTarget.mode === 'special' && quranTarget.specialId) {
       setReaderMode('special');
       setActiveSpecialId(quranTarget.specialId);
-      setViewMode('reader');
+      setOpenTafsirKey(null);
     } else if (quranTarget.surah) {
       setReaderMode('surah');
       setActiveSurah(quranTarget.surah);
       setJumpAyah(quranTarget.ayah || 1);
-      setViewMode(quranTarget.ayah ? 'reader' : 'surahs');
+      setOpenTafsirKey(null);
     }
   }, [quranTarget]);
 
@@ -133,14 +147,14 @@ export function QuranPage() {
 
   // Scroll to target Ayah when switching to reader with specific ayah
   useEffect(() => {
-    if (viewMode === 'reader' && !loadingText && jumpAyah > 1) {
+    if (quranViewMode === 'reader' && !loadingText && jumpAyah > 1) {
       const id = window.setTimeout(() => {
         const el = document.getElementById(`ayah-${activeSurah}-${jumpAyah}`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 120);
       return () => window.clearTimeout(id);
     }
-  }, [viewMode, loadingText, activeSurah, jumpAyah]);
+  }, [quranViewMode, loadingText, activeSurah, jumpAyah]);
 
   const filteredSurahs = useMemo(() => {
     if (!meta) return [];
@@ -162,6 +176,14 @@ export function QuranPage() {
 
   const activeTafsirInfo =
     TAFSIR_EDITIONS.find((e) => e.id === preferences.tafsirEdition) || TAFSIR_EDITIONS[0];
+
+  const currentManzilInfo = SEVEN_MANZILS[activeManzil - 1] || SEVEN_MANZILS[0];
+  const manzilSurahs = useMemo(() => {
+    if (!meta) return [];
+    return meta.surahs.filter(
+      (s) => s.number >= currentManzilInfo.startSurah && s.number <= currentManzilInfo.endSurah
+    );
+  }, [meta, currentManzilInfo]);
 
   const displayedVerses = useMemo<DisplayedVerse[]>(() => {
     if (!meta || !uthmani || !translationMap) return [];
@@ -190,6 +212,29 @@ export function QuranPage() {
         const trans = translationMap[String(sn)] || [];
         ayahs.forEach((a, idx) => {
           if (a.j === activeJuz) {
+            out.push({
+              surah: sn,
+              surahNameAr: sMeta.name,
+              surahNameEn: sMeta.englishName,
+              ayah: a,
+              translation: trans[idx] || '',
+              showSurahHeader: sn !== lastS,
+            });
+            lastS = sn;
+          }
+        });
+      }
+    } else if (readerMode === 'manzil') {
+      let lastS = -1;
+      const startSn = currentManzilInfo.startSurah;
+      const endSn = currentManzilInfo.endSurah;
+      for (let sn = startSn; sn <= endSn; sn++) {
+        if (manzilSurahFilter !== 'all' && sn !== manzilSurahFilter) continue;
+        const sMeta = meta.surahs[sn - 1];
+        const ayahs = uthmani[String(sn)] || [];
+        const trans = translationMap[String(sn)] || [];
+        ayahs.forEach((a, idx) => {
+          if (a.m === activeManzil) {
             out.push({
               surah: sn,
               surahNameAr: sMeta.name,
@@ -247,13 +292,25 @@ export function QuranPage() {
       }
     }
     return out;
-  }, [meta, uthmani, translationMap, readerMode, activeSurah, activeJuz, activePage, activeSpecialId]);
+  }, [
+    meta,
+    uthmani,
+    translationMap,
+    readerMode,
+    activeSurah,
+    activeJuz,
+    activeManzil,
+    manzilSurahFilter,
+    currentManzilInfo,
+    activePage,
+    activeSpecialId,
+  ]);
 
   const handleOpenSurah = (sn: number, ayahNum = 1) => {
     setReaderMode('surah');
     setActiveSurah(sn);
     setJumpAyah(ayahNum);
-    setViewMode('reader');
+    setQuranViewMode('reader');
     setOpenTafsirKey(null);
     const sMeta = meta?.surahs[sn - 1];
     if (sMeta) {
@@ -264,7 +321,7 @@ export function QuranPage() {
   const handleOpenJuz = (juzNum: number) => {
     setReaderMode('juz');
     setActiveJuz(juzNum);
-    setViewMode('reader');
+    setQuranViewMode('reader');
     setOpenTafsirKey(null);
     const jMeta = meta?.juzs[juzNum - 1];
     if (jMeta) {
@@ -272,11 +329,25 @@ export function QuranPage() {
     }
   };
 
+  const handleOpenManzil = (manzilNum: number) => {
+    const clamped = Math.max(1, Math.min(7, manzilNum));
+    const mInfo = SEVEN_MANZILS[clamped - 1];
+    setReaderMode('manzil');
+    setActiveManzil(clamped);
+    setManzilSurahFilter(mInfo.startSurah);
+    setQuranViewMode('reader');
+    setOpenTafsirKey(null);
+    const sMeta = meta?.surahs[mInfo.startSurah - 1];
+    if (sMeta) {
+      markReadPosition(mInfo.startSurah, 1, sMeta.startPage, sMeta.juzs[0] || 1, false);
+    }
+  };
+
   const handleOpenPage = (pageNum: number) => {
     const clamped = Math.max(1, Math.min(604, pageNum));
     setReaderMode('page');
     setActivePage(clamped);
-    setViewMode('reader');
+    setQuranViewMode('reader');
     setOpenTafsirKey(null);
   };
 
@@ -339,52 +410,59 @@ export function QuranPage() {
           </h1>
           <p className="section-subtitle">
             {isUr
-              ? '۱۱۴ سورتیں • ۳۰ پارے • ۶۲۳۶ آیات • ۶۰۴ صفحات (مکمل آف لائن)'
-              : '114 Surahs • 30 Paras • 6,236 Ayahs • 604 Pages (Verified Offline Text)'}
+              ? '۱۱۴ سورتیں • ۳۰ پارے • ۷ منازل • ۶۲۳۶ آیات • ۶۰۴ صفحات (مکمل آف لائن)'
+              : '114 Surahs • 30 Paras • 7 Manzils • 6,236 Ayahs • 604 Pages (Verified Offline Text)'}
           </p>
         </div>
 
         <div className="segmented" role="tablist">
           <button
             id="tab-quran-surahs"
-            className={`segmented-btn ${viewMode === 'surahs' ? 'active' : ''}`}
-            onClick={() => setViewMode('surahs')}
+            className={`segmented-btn ${quranViewMode === 'surahs' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('surahs')}
           >
             {isUr ? 'سورتیں (۱۱۴)' : 'Surahs (114)'}
           </button>
           <button
             id="tab-quran-juzs"
-            className={`segmented-btn ${viewMode === 'juzs' ? 'active' : ''}`}
-            onClick={() => setViewMode('juzs')}
+            className={`segmented-btn ${quranViewMode === 'juzs' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('juzs')}
           >
-            {isUr ? 'پارے (۳۰)' : 'Paras / Juz (30)'}
+            {isUr ? 'پارے (۳۰)' : 'Paras (30)'}
+          </button>
+          <button
+            id="tab-quran-manzil"
+            className={`segmented-btn ${quranViewMode === 'manzil' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('manzil')}
+          >
+            {isUr ? 'منزل (۷)' : 'Manzil (7)'}
           </button>
           <button
             id="tab-quran-pages"
-            className={`segmented-btn ${viewMode === 'pages' ? 'active' : ''}`}
-            onClick={() => setViewMode('pages')}
+            className={`segmented-btn ${quranViewMode === 'pages' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('pages')}
           >
-            {isUr ? 'صفحات (۶۰۴)' : 'Pages (604)'}
+            {isUr ? 'صفحات' : 'Pages'}
           </button>
           <button
             id="tab-quran-special"
-            className={`segmented-btn ${viewMode === 'special' ? 'active' : ''}`}
-            onClick={() => setViewMode('special')}
+            className={`segmented-btn ${quranViewMode === 'special' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('special')}
           >
             {isUr ? 'منتخب' : 'Special'}
           </button>
           <button
             id="tab-quran-reader"
-            className={`segmented-btn ${viewMode === 'reader' ? 'active' : ''}`}
-            onClick={() => setViewMode('reader')}
+            className={`segmented-btn ${quranViewMode === 'reader' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('reader')}
           >
-            {isUr ? 'مصحف ریڈر' : 'Reader'}
+            {isUr ? 'ریڈر' : 'Reader'}
           </button>
         </div>
       </div>
 
       {/* SURAH INDEX VIEW */}
-      {viewMode === 'surahs' && (
+      {quranViewMode === 'surahs' && (
         <>
           <div className="card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ position: 'relative', flex: '1 1 240px' }}>
@@ -477,7 +555,7 @@ export function QuranPage() {
       )}
 
       {/* PARA / JUZ INDEX VIEW (ALL 30 PARAS) */}
-      {viewMode === 'juzs' && meta && (
+      {quranViewMode === 'juzs' && meta && (
         <div className="grid-3">
           {meta.juzs.map((j) => {
             const jLabel = JUZ_NAMES[j.juz - 1];
@@ -512,8 +590,11 @@ export function QuranPage() {
         </div>
       )}
 
+      {/* 7 MANZIL INDEX VIEW */}
+      {quranViewMode === 'manzil' && <ManzilView />}
+
       {/* PAGE JUMP VIEW (604 MUSHAF PAGES) */}
-      {viewMode === 'pages' && meta && (
+      {quranViewMode === 'pages' && meta && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <label style={{ fontWeight: 700 }}>{isUr ? 'مصحف صفحہ نمبر (1–604):' : 'Jump to Mushaf Page (1–604):'}</label>
@@ -547,7 +628,7 @@ export function QuranPage() {
       )}
 
       {/* SPECIAL SURAHS QUICK TAB */}
-      {viewMode === 'special' && (
+      {quranViewMode === 'special' && (
         <div className="grid-2">
           {SPECIAL_SELECTIONS.map((sel) => (
             <div key={sel.id} className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -569,7 +650,7 @@ export function QuranPage() {
                 <button
                   className="btn btn-sm btn-primary"
                   style={{ flex: 1 }}
-                  onClick={() => openQuran({ surah: sel.primarySurah, mode: 'special', specialId: sel.id })}
+                  onClick={() => openQuran({ surah: sel.primarySurah, mode: 'special', specialId: sel.id, openInReader: true })}
                 >
                   <Sparkles size={14} /> {isUr ? 'مکمل تلاوت کھولیں' : 'Open Selection'}
                 </button>
@@ -583,11 +664,15 @@ export function QuranPage() {
       )}
 
       {/* MUSHAF READER VIEW */}
-      {viewMode === 'reader' && (
+      {quranViewMode === 'reader' && (
         <>
-          {/* Reader Control Toolbar */}
+          {/* Back + Reader Control Toolbar */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button id="btn-reader-back" className="btn btn-sm" onClick={navigateBack}>
+                <ArrowLeft size={15} /> {isUr ? 'واپس' : 'Back'}
+              </button>
+
               {/* Reading Mode Switcher */}
               <div className="segmented">
                 {(
@@ -704,12 +789,35 @@ export function QuranPage() {
                 </select>
               )}
 
+              {readerMode === 'manzil' && (
+                <select
+                  id="select-manzil-surah"
+                  className="select"
+                  value={String(manzilSurahFilter)}
+                  onChange={(e) => setManzilSurahFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                  aria-label="Select Surah inside Manzil"
+                >
+                  {manzilSurahs.map((s) => (
+                    <option key={s.number} value={s.number}>
+                      {s.number}. {s.englishName} ({s.ayahCount} Ayahs)
+                    </option>
+                  ))}
+                  <option value="all">
+                    All {manzilSurahs.length} Surahs in Manzil {activeManzil} ({currentManzilInfo.ayahCount} Ayahs)
+                  </option>
+                </select>
+              )}
+
               <button
                 className="btn btn-primary"
                 onClick={() =>
                   playSurah(
                     readerMode === 'surah'
                       ? activeSurah
+                      : readerMode === 'manzil'
+                      ? typeof manzilSurahFilter === 'number'
+                        ? manzilSurahFilter
+                        : currentManzilInfo.startSurah
                       : readerMode === 'special'
                       ? currentSpecial?.primarySurah || 1
                       : displayedVerses[0]?.surah || 1
@@ -717,9 +825,7 @@ export function QuranPage() {
                 }
               >
                 <Volume2 size={16} />
-                <span>
-                  {isUr ? `مکمل تلاوت (${currentReciter.nameUr})` : `Play Full Surah`}
-                </span>
+                <span>{isUr ? `مکمل تلاوت (${currentReciter.nameUr})` : 'Play Full Surah'}</span>
               </button>
             </div>
           </div>
@@ -728,21 +834,13 @@ export function QuranPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {readerMode === 'surah' && (
               <>
-                <button
-                  className="btn btn-sm"
-                  disabled={activeSurah <= 1}
-                  onClick={() => handleOpenSurah(activeSurah - 1, 1)}
-                >
+                <button className="btn btn-sm" disabled={activeSurah <= 1} onClick={() => handleOpenSurah(activeSurah - 1, 1)}>
                   <ChevronLeft size={16} /> {isUr ? 'پچھلی سورۃ' : 'Previous Surah'}
                 </button>
                 <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
                   {currentSurahMeta?.number}. {currentSurahMeta?.englishName} ({currentSurahMeta?.ayahCount} Ayahs)
                 </span>
-                <button
-                  className="btn btn-sm"
-                  disabled={activeSurah >= 114}
-                  onClick={() => handleOpenSurah(activeSurah + 1, 1)}
-                >
+                <button className="btn btn-sm" disabled={activeSurah >= 114} onClick={() => handleOpenSurah(activeSurah + 1, 1)}>
                   {isUr ? 'اگلی سورۃ' : 'Next Surah'} <ChevronRight size={16} />
                 </button>
               </>
@@ -762,6 +860,20 @@ export function QuranPage() {
               </>
             )}
 
+            {readerMode === 'manzil' && (
+              <>
+                <button className="btn btn-sm" disabled={activeManzil <= 1} onClick={() => handleOpenManzil(activeManzil - 1)}>
+                  <ChevronLeft size={16} /> {isUr ? 'پچھلی منزل' : 'Previous Manzil'}
+                </button>
+                <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
+                  {isUr ? currentManzilInfo.titleUr : currentManzilInfo.titleEn} • {currentManzilInfo.surahRangeEn} ({currentManzilInfo.ayahCount} Ayahs)
+                </span>
+                <button className="btn btn-sm" disabled={activeManzil >= 7} onClick={() => handleOpenManzil(activeManzil + 1)}>
+                  {isUr ? 'اگلی منزل' : 'Next Manzil'} <ChevronRight size={16} />
+                </button>
+              </>
+            )}
+
             {readerMode === 'page' && (
               <>
                 <button className="btn btn-sm" disabled={activePage <= 1} onClick={() => handleOpenPage(activePage - 1)}>
@@ -776,7 +888,7 @@ export function QuranPage() {
 
             {readerMode === 'special' && currentSpecial && (
               <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <button className="btn btn-sm" onClick={() => setViewMode('special')}>
+                <button className="btn btn-sm" onClick={() => setQuranViewMode('special')}>
                   <ChevronLeft size={15} /> {isUr ? 'منتخب فہرست' : 'All Special Selections'}
                 </button>
                 <span style={{ fontWeight: 700 }}>
@@ -793,7 +905,6 @@ export function QuranPage() {
                 Loading verified Uthmani Quran & translation...
               </div>
             ) : preferences.mushafView === 'mushaf-flow' && preferences.readingMode !== 'translation-only' ? (
-              /* Continuous Mushaf Flow View */
               <div>
                 {readerMode === 'surah' && currentSurahMeta && (
                   <div className="mushaf-surah-banner">
@@ -837,7 +948,6 @@ export function QuranPage() {
                 </div>
               </div>
             ) : (
-              /* Structured Ayah-by-Ayah Reader with Translation & Tafseer */
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {displayedVerses.map((v) => {
                   const sMeta = meta?.surahs[v.surah - 1];
@@ -862,7 +972,7 @@ export function QuranPage() {
                               {sMeta.number}. {sMeta.englishName} — {sMeta.englishNameTranslation}
                             </div>
                             <div style={{ fontSize: '0.78rem', opacity: 0.82, marginTop: 3 }}>
-                              {sMeta.revelationType} • {sMeta.ayahCount} Ayahs • Para {sMeta.juzs.join(', ')} • Page {sMeta.startPage}
+                              {sMeta.revelationType} • {sMeta.ayahCount} Ayahs • Para {sMeta.juzs.join(', ')} • Manzil {v.ayah.m} • Page {sMeta.startPage}
                             </div>
                           </div>
                           {v.surah !== 1 && v.surah !== 9 && v.ayah.n === 1 && (
@@ -874,11 +984,9 @@ export function QuranPage() {
                       <div id={`ayah-${v.surah}-${v.ayah.n}`} className={`ayah-card ${isThisPlaying ? 'playing' : ''}`}>
                         <div className="ayah-card-top">
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span className="ayah-badge">
-                              {v.surah}:{v.ayah.n}
-                            </span>
+                            <span className="ayah-badge">{refId}</span>
                             <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                              Para {v.ayah.j} • p.{v.ayah.p}
+                              Para {v.ayah.j} • Manzil {v.ayah.m} • p.{v.ayah.p}
                               {v.ayah.s === 1 ? ' • ۩ Sajda' : ''}
                             </span>
                           </div>
@@ -887,15 +995,12 @@ export function QuranPage() {
                             <button
                               className="btn btn-sm"
                               onClick={() => (isThisPlaying ? togglePlayPause() : playAyah(v.surah, v.ayah.n))}
-                              aria-label={`Play Ayah ${v.surah}:${v.ayah.n}`}
+                              aria-label={`Play Ayah ${refId}`}
                             >
                               {isThisPlaying ? <Pause size={13} /> : <Play size={13} />}
                               <span>{isThisPlaying ? (isUr ? 'روکیں' : 'Pause') : isUr ? 'سنیں' : 'Play'}</span>
                             </button>
-                            <button
-                              className="btn btn-sm"
-                              onClick={() => handleToggleTafsir(v.surah, v.ayah.n)}
-                            >
+                            <button className="btn btn-sm" onClick={() => handleToggleTafsir(v.surah, v.ayah.n)}>
                               <FileText size={13} /> {isUr ? 'تفسیر' : 'Tafseer'}
                             </button>
                             <button
@@ -930,7 +1035,7 @@ export function QuranPage() {
                                 markReadPosition(v.surah, v.ayah.n, v.ayah.p, v.ayah.j, true);
                                 showToast(
                                   isUr
-                                    ? `آخری تلاوت محفوظ: ${v.surah}:${v.ayah.n}`
+                                    ? `آخری تلاوت محفوظ: ${refId}`
                                     : `Saved reading position at ${v.surahNameEn} ${refId}`
                                 );
                               }}
@@ -944,7 +1049,6 @@ export function QuranPage() {
                           </div>
                         </div>
 
-                        {/* Uthmani Arabic Text */}
                         {preferences.readingMode !== 'translation-only' && (
                           <div
                             className="font-quran"
@@ -955,7 +1059,6 @@ export function QuranPage() {
                           </div>
                         )}
 
-                        {/* Translation Text */}
                         {preferences.readingMode !== 'arabic-only' && (
                           <div
                             className={`ayah-translation-text ${activeTranslationInfo.rtl ? 'font-urdu' : ''}`}
@@ -966,13 +1069,21 @@ export function QuranPage() {
                             }}
                           >
                             {v.translation}
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4, fontFamily: 'var(--font-ui)', direction: 'ltr', textAlign: activeTranslationInfo.rtl ? 'right' : 'left' }}>
+                            <div
+                              style={{
+                                fontSize: '0.72rem',
+                                color: 'var(--text-muted)',
+                                marginTop: 4,
+                                fontFamily: 'var(--font-ui)',
+                                direction: 'ltr',
+                                textAlign: activeTranslationInfo.rtl ? 'right' : 'left',
+                              }}
+                            >
                               — {activeTranslationInfo.nameEn}
                             </div>
                           </div>
                         )}
 
-                        {/* Tafseer Panel */}
                         {showTafsir && (
                           <div className="tafsir-drawer-box">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>

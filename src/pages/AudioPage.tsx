@@ -15,6 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { BrandFooter } from '../components/BrandFooter';
 import { useApp } from '../context/AppContext';
 import { useAudio, type RepeatMode } from '../context/AudioContext';
 import {
@@ -635,6 +636,8 @@ export function AudioPage({ initialSection = 'player' }: { initialSection?: 'pla
           )}
         </section>
       )}
+
+      <BrandFooter />
     </div>
   );
 }

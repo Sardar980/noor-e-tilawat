@@ -60,18 +60,6 @@ export async function signInWithEmail(email: string, password: string) {
   return data;
 }
 
-export async function signInWithGoogle() {
-  if (!supabase) throw new Error('Cloud authentication is not configured.');
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: window.location.origin,
-    },
-  });
-  if (error) throw error;
-  return data;
-}
-
 export async function sendPasswordReset(email: string) {
   if (!supabase) throw new Error('Cloud authentication is not configured.');
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {

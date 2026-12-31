@@ -4,6 +4,7 @@ import {
   Bell,
   Calendar,
   Compass,
+  Info,
   LocateFixed,
   MapPin,
   Pause,
@@ -12,8 +13,16 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAudio } from '../context/AudioContext';
 import { CITY_PRESETS } from '../data/islamicContent';
 import { VERIFIED_ADHANS } from '../data/reciters';
+import {
+  checkNotificationPermissionStatus,
+  isNativeAndroid,
+  requestAdhanNotificationPermission,
+  syncNativePrayerNotifications,
+  type NotificationPermissionState,
+} from '../services/adhanNotificationService';
 import {
   CALCULATION_METHODS,
   calculateMonthlySchedule,
@@ -25,21 +34,32 @@ import {
   getQiblaInfo,
   IMPORTANT_ISLAMIC_EVENTS,
 } from '../services/prayerService';
-import type { AsrMethodId, CalculationMethodId } from '../types';
+import { formatLocalDateTime } from '../services/weatherAndLocation';
+import type { AsrMethodId, CalculationMethodId, CommunityPreferenceId } from '../types';
+
+const COMMUNITY_OPTIONS: Array<{ id: CommunityPreferenceId; labelEn: string; labelUr: string }> = [
+  { id: 'none', labelEn: 'Not specified (Optional)', labelUr: 'منتخب نہیں (اختیاری)' },
+  { id: 'sunni', labelEn: 'Sunni', labelUr: 'سنی' },
+  { id: 'deobandi', labelEn: 'Deobandi', labelUr: 'دیوبندی' },
+  { id: 'sunni-barelvi', labelEn: 'Sunni Barelvi', labelUr: 'سنی بریلوی' },
+];
 
 export function PrayerTimesView() {
-  const { preferences, updatePreferences, showToast } = useApp();
+  const { preferences, updatePreferences, detectMyLocation, locating, showToast } = useApp();
+  const { stopAudio: stopQuranAudio } = useAudio();
   const isUr = preferences.language === 'ur';
   const [now, setNow] = useState(() => new Date());
-  const [tab, setTab] = useState<'daily' | 'monthly' | 'adhan'>('daily');
-  const [locLoading, setLocLoading] = useState(false);
+  const [tab, setTab] = useState<'daily' | 'monthly' | 'adhan' | 'settings'>('daily');
+  const [notifPerm, setNotifPerm] = useState<NotificationPermissionState>('prompt');
+  const [notifNote, setNotifNote] = useState<string>('');
 
-  // Adhan preview player (user-initiated only — never plays unexpectedly!)
+  // Adhan preview player (user-initiated only, kept completely separate from Quran audio!)
   const adhanAudioRef = useRef<HTMLAudioElement | null>(null);
   const [playingAdhanId, setPlayingAdhanId] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
+    checkNotificationPermissionStatus().then(setNotifPerm);
     return () => {
       window.clearInterval(id);
       if (adhanAudioRef.current) {
@@ -49,9 +69,15 @@ export function PrayerTimesView() {
   }, []);
 
   const cityTimeZone = useMemo(
-    () => CITY_PRESETS.find((c) => c.city === preferences.location.city)?.timeZone,
-    [preferences.location.city]
+    () =>
+      preferences.location.timeZone ||
+      CITY_PRESETS.find((c) => c.city === preferences.location.city)?.timeZone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone ||
+      'UTC',
+    [preferences.location.city, preferences.location.timeZone]
   );
+
+  const localClock = useMemo(() => formatLocalDateTime(now, cityTimeZone), [now, cityTimeZone]);
 
   const schedule = useMemo(
     () =>
@@ -76,39 +102,20 @@ export function PrayerTimesView() {
     [preferences.location, now.getFullYear(), now.getMonth(), preferences.calculationMethod, preferences.asrMethod]
   );
 
-  const handleUseGps = () => {
-    if (!navigator.geolocation) {
-      showToast('Geolocation is unavailable on this browser. Please select a city manually.');
-      return;
-    }
-    setLocLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocLoading(false);
-        updatePreferences({
-          location: {
-            city: `GPS (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`,
-            country: 'Current Location',
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            mode: 'auto',
-          },
-        });
-        showToast('Prayer times updated for your GPS coordinates.');
-      },
-      () => {
-        setLocLoading(false);
-        showToast('Location permission denied or unavailable. Manual city selection remains active.');
-      },
-      { enableHighAccuracy: false, timeout: 8000 }
-    );
-  };
+  // Sync Android native notifications whenever reminders or location schedule update
+  useEffect(() => {
+    syncNativePrayerNotifications(schedule, preferences.prayerReminders, preferences.location.city).then((res) => {
+      setNotifNote(res.note);
+    });
+  }, [schedule, preferences.prayerReminders, preferences.location.city]);
 
   const toggleAdhanPreview = (id: string, url: string) => {
     if (preferences.prayerReminders.muted) {
-      showToast('Adhan audio is currently muted in settings.');
+      showToast('Adhan audio is currently muted. Unmute first to preview.');
       return;
     }
+    // Keep Quran audio completely separate from Adhan preview
+    stopQuranAudio();
     if (!adhanAudioRef.current) {
       adhanAudioRef.current = new Audio();
       adhanAudioRef.current.addEventListener('ended', () => setPlayingAdhanId(null));
@@ -127,17 +134,22 @@ export function PrayerTimesView() {
       .catch(() => showToast('Could not play Adhan preview.'));
   };
 
-  const requestBrowserNotifications = async () => {
-    if (typeof Notification === 'undefined') {
-      showToast('System notifications are managed natively on Android.');
-      return;
+  const handleEnableNotifications = async () => {
+    const perm = await requestAdhanNotificationPermission();
+    setNotifPerm(perm);
+    if (perm === 'granted') {
+      const res = await syncNativePrayerNotifications(schedule, preferences.prayerReminders, preferences.location.city);
+      setNotifNote(res.note);
+      showToast(
+        isNativeAndroid()
+          ? `Scheduled ${res.scheduledCount} Android prayer notifications.`
+          : 'Browser notification permission granted.'
+      );
+    } else if (perm === 'denied') {
+      showToast('Notification permission denied. Enable it in device/browser settings to receive alerts.');
+    } else {
+      showToast('Notifications are unavailable in this browser environment.');
     }
-    const perm = await Notification.requestPermission();
-    showToast(
-      perm === 'granted'
-        ? 'Prayer reminder notifications enabled.'
-        : 'Notification permission not granted. You can still view exact times here.'
-    );
   };
 
   const prayerRows = [
@@ -149,45 +161,50 @@ export function PrayerTimesView() {
     { key: 'isha' as const, en: 'Isha', ur: 'عشاء', time: schedule.isha, remindable: true },
   ];
 
+  const selectedAdhan = VERIFIED_ADHANS.find((a) => a.id === preferences.adhanId) || VERIFIED_ADHANS[0];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Countdown Header */}
+      {/* Countdown & Local Time Header */}
       <div className="emerald-hero">
         <div className="emerald-hero-content" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--gold-400)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-              <MapPin size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> {preferences.location.city}, {preferences.location.country}
+            <div style={{ fontSize: '0.78rem', color: 'var(--gold-400)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em' }}>
+              <MapPin size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> {preferences.location.city}, {preferences.location.country} • {localClock.tzLabel}
             </div>
-            <h2 style={{ margin: '6px 0 4px', fontSize: '1.5rem' }}>
+            <div style={{ fontSize: '0.84rem', color: 'rgba(250,246,236,0.85)', marginTop: 4 }}>
+              {localClock.dayStr}, {localClock.dateStr} • Local Time: <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{localClock.timeStr}</strong>
+            </div>
+            <h2 style={{ margin: '8px 0 4px', fontSize: '1.48rem' }}>
               {isUr ? `اگلی نماز: ${schedule.nextPrayer}` : `Next Prayer: ${schedule.nextPrayer}`} • {formatPrayerTime(schedule.nextPrayerTime, cityTimeZone)}
             </h2>
-            <div style={{ fontSize: '1.05rem', color: 'var(--gold-400)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: '1.02rem', color: 'var(--gold-400)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
               {isUr ? 'باقی وقت: ' : 'Countdown: '} {formatCountdown(schedule.nextPrayerTime, now)}
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-sm btn-gold" onClick={handleUseGps} disabled={locLoading}>
-              <LocateFixed size={14} /> {locLoading ? 'Detecting...' : isUr ? 'جی پی ایس لوکیشن' : 'Detect GPS'}
+            <button id="btn-prayer-gps" className="btn btn-sm btn-gold" onClick={detectMyLocation} disabled={locating}>
+              <LocateFixed size={14} /> {locating ? 'Detecting...' : isUr ? 'جی پی ایس لوکیشن' : 'Auto-Detect GPS'}
             </button>
-            <button className="btn btn-sm" onClick={requestBrowserNotifications}>
-              <Bell size={14} /> {isUr ? 'یاددہانی فعال کریں' : 'Enable Reminders'}
+            <button id="btn-prayer-notify" className="btn btn-sm" onClick={handleEnableNotifications}>
+              <Bell size={14} /> {notifPerm === 'granted' ? 'Notifications Allowed' : isUr ? 'اذان یاددہانی فعال کریں' : 'Allow Notifications'}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Location & Calculation Controls */}
+      {/* Location Quick Selector */}
       <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
         <div>
           <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-            {isUr ? 'شہر منتخب کریں' : 'City / Manual Location'}
+            {isUr ? 'شہر منتخب کریں (عالمی)' : 'Select City (Pakistan, UAE, KSA, Turkey & Worldwide)'}
           </label>
           <select
             id="select-prayer-city"
             className="select"
             style={{ marginTop: 4 }}
-            value={preferences.location.city}
+            value={CITY_PRESETS.some((c) => c.city === preferences.location.city) ? preferences.location.city : '__custom__'}
             onChange={(e) => {
               const preset = CITY_PRESETS.find((c) => c.city === e.target.value);
               if (preset) {
@@ -197,16 +214,23 @@ export function PrayerTimesView() {
                     country: preset.country,
                     latitude: preset.latitude,
                     longitude: preset.longitude,
+                    timeZone: preset.timeZone,
                     mode: 'manual',
                   },
                   calculationMethod: preset.defaultMethod,
                 });
+                showToast(`Prayer times & local timezone updated to ${preset.city} (${preset.timeZone}).`);
               }
             }}
           >
+            {!CITY_PRESETS.some((c) => c.city === preferences.location.city) && (
+              <option value="__custom__">
+                {preferences.location.city}, {preferences.location.country} (GPS)
+              </option>
+            )}
             {CITY_PRESETS.map((c) => (
-              <option key={c.city} value={c.city}>
-                {c.city}, {c.country}
+              <option key={`${c.city}-${c.country}`} value={c.city}>
+                {c.city}, {c.country} ({c.timeZone})
               </option>
             ))}
           </select>
@@ -217,6 +241,7 @@ export function PrayerTimesView() {
             {isUr ? 'حساب کا طریقہ' : 'Calculation Method'}
           </label>
           <select
+            id="select-calc-method"
             className="select"
             style={{ marginTop: 4 }}
             value={preferences.calculationMethod}
@@ -232,37 +257,45 @@ export function PrayerTimesView() {
 
         <div>
           <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-            {isUr ? 'فقہِ عصر' : 'Asr Juristic Method'}
+            {isUr ? 'فقہِ عصر' : 'Asr Calculation'}
           </label>
           <select
+            id="select-asr-method"
             className="select"
             style={{ marginTop: 4 }}
             value={preferences.asrMethod}
             onChange={(e) => updatePreferences({ asrMethod: e.target.value as AsrMethodId })}
           >
-            <option value="Hanafi">Hanafi (Standard in Pakistan / South Asia)</option>
-            <option value="Shafi">Standard (Shafi / Maliki / Hanbali)</option>
+            <option value="Hanafi">Hanafi Asr (2× Shadow — Later Time)</option>
+            <option value="Shafi">Shafi’i / Standard Asr (1× Shadow — Earlier Time)</option>
           </select>
         </div>
       </div>
 
+      {/* Section Switcher */}
       <div className="segmented">
-        <button className={`segmented-btn ${tab === 'daily' ? 'active' : ''}`} onClick={() => setTab('daily')}>
-          {isUr ? 'آج کے اوقات' : 'Daily Timetable'}
+        <button id="tab-prayer-daily" className={`segmented-btn ${tab === 'daily' ? 'active' : ''}`} onClick={() => setTab('daily')}>
+          {isUr ? 'پانچ نمازیں' : '5 Daily Prayers'}
         </button>
-        <button className={`segmented-btn ${tab === 'monthly' ? 'active' : ''}`} onClick={() => setTab('monthly')}>
-          {isUr ? 'ماہانہ شیڈول' : 'Monthly Timetable'}
+        <button id="tab-prayer-adhan" className={`segmented-btn ${tab === 'adhan' ? 'active' : ''}`} onClick={() => setTab('adhan')}>
+          {isUr ? 'اذان آڈیو اور الرٹس' : 'Adhan Audio & Alerts'}
         </button>
-        <button className={`segmented-btn ${tab === 'adhan' ? 'active' : ''}`} onClick={() => setTab('adhan')}>
-          {isUr ? 'اذان اور ترتیبات' : 'Adhan Audio & Reminders'}
+        <button id="tab-prayer-settings" className={`segmented-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>
+          {isUr ? 'فقہ اور کمیونٹی ترتیبات' : 'Calculation & Community'}
+        </button>
+        <button id="tab-prayer-monthly" className={`segmented-btn ${tab === 'monthly' ? 'active' : ''}`} onClick={() => setTab('monthly')}>
+          {isUr ? 'ماہانہ شیڈول' : 'Monthly Table'}
         </button>
       </div>
 
+      {/* DAILY TIMETABLE */}
       {tab === 'daily' && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {prayerRows.map((row) => {
             const isNext = schedule.nextPrayer.toLowerCase() === row.key;
-            const enabled = row.remindable ? preferences.prayerReminders[row.key as 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'] : false;
+            const enabled = row.remindable
+              ? preferences.prayerReminders[row.key as 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha']
+              : false;
             return (
               <div
                 key={row.key}
@@ -272,13 +305,17 @@ export function PrayerTimesView() {
                   justifyContent: 'space-between',
                   padding: '12px 14px',
                   borderRadius: 12,
-                  background: isNext ? 'rgba(202, 162, 70, 0.14)' : 'var(--bg-surface-alt)',
+                  background: isNext ? 'rgba(202, 160, 67, 0.15)' : 'var(--bg-surface-alt)',
                   border: isNext ? '1px solid var(--border-gold)' : '1px solid transparent',
                 }}
               >
                 <div>
                   <strong style={{ fontSize: '0.98rem' }}>{isUr ? row.ur : row.en}</strong>
-                  {isNext && <span className="status-pill gold" style={{ marginInlineStart: 8, padding: '2px 8px', fontSize: '0.7rem' }}>Next</span>}
+                  {isNext && (
+                    <span className="status-pill gold" style={{ marginInlineStart: 8, padding: '2px 8px', fontSize: '0.7rem' }}>
+                      Next
+                    </span>
+                  )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <span style={{ fontWeight: 700, fontSize: '1rem', fontVariantNumeric: 'tabular-nums' }}>
@@ -286,6 +323,7 @@ export function PrayerTimesView() {
                   </span>
                   {row.remindable && (
                     <button
+                      id={`btn-toggle-reminder-${row.key}`}
                       className={`btn btn-sm ${enabled ? 'btn-primary' : ''}`}
                       onClick={() =>
                         updatePreferences({
@@ -295,26 +333,247 @@ export function PrayerTimesView() {
                           },
                         })
                       }
-                      aria-label={`Toggle ${row.en} reminder`}
+                      aria-label={`Toggle ${row.en} Adhan notification`}
                     >
-                      <Bell size={13} /> {enabled ? 'On' : 'Off'}
+                      <Bell size={13} /> {enabled ? 'Adhan On' : 'Off'}
                     </button>
                   )}
                 </div>
               </div>
             );
           })}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--text-muted)', paddingTop: 6 }}>
-            <span>Sehri / Imsak (10m before Fajr): <strong>{formatPrayerTime(schedule.sehriEnd, cityTimeZone)}</strong></span>
-            <span>Iftar (Maghrib): <strong>{formatPrayerTime(schedule.iftar, cityTimeZone)}</strong></span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: '0.82rem', color: 'var(--text-muted)', paddingTop: 6 }}>
+            <span>
+              Sehri / Imsak (10m before Fajr): <strong>{formatPrayerTime(schedule.sehriEnd, cityTimeZone)}</strong>
+            </span>
+            <span>
+              Iftar (Maghrib): <strong>{formatPrayerTime(schedule.iftar, cityTimeZone)}</strong>
+            </span>
+            <span>
+              Active Adhan: <strong>{selectedAdhan.name}</strong>
+            </span>
           </div>
         </div>
       )}
 
+      {/* ADHAN AUDIO & NOTIFICATIONS */}
+      {tab === 'adhan' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+                <input
+                  id="chk-adhan-audio"
+                  type="checkbox"
+                  checked={preferences.prayerReminders.playAdhanAudio}
+                  onChange={(e) =>
+                    updatePreferences({
+                      prayerReminders: { ...preferences.prayerReminders, playAdhanAudio: e.target.checked },
+                    })
+                  }
+                />
+                <span>
+                  {isUr
+                    ? 'نماز کے وقت اذان آڈیو نوٹیفکیشن'
+                    : 'Play Adhan sound on scheduled prayer alerts (opt-in to avoid unexpected loud audio)'}
+                </span>
+              </label>
+
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  if (adhanAudioRef.current) adhanAudioRef.current.pause();
+                  setPlayingAdhanId(null);
+                  updatePreferences({
+                    prayerReminders: { ...preferences.prayerReminders, muted: !preferences.prayerReminders.muted },
+                  });
+                }}
+              >
+                {preferences.prayerReminders.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                <span>{preferences.prayerReminders.muted ? 'Muted' : 'Sound Active'}</span>
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>Adhan Preview Volume:</span>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={preferences.prayerReminders.adhanVolume}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  updatePreferences({ prayerReminders: { ...preferences.prayerReminders, adhanVolume: v } });
+                  if (adhanAudioRef.current) adhanAudioRef.current.volume = v;
+                }}
+                style={{ flex: 1, maxWidth: 260, accentColor: '#0d5849' }}
+              />
+              <span style={{ fontSize: '0.82rem' }}>{Math.round(preferences.prayerReminders.adhanVolume * 100)}%</span>
+            </div>
+
+            {/* Per-prayer toggle strip */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 6 }}>
+              {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k) => {
+                const on = preferences.prayerReminders[k];
+                return (
+                  <button
+                    key={k}
+                    className={`btn btn-sm ${on ? 'btn-primary' : ''}`}
+                    onClick={() =>
+                      updatePreferences({
+                        prayerReminders: { ...preferences.prayerReminders, [k]: !on },
+                      })
+                    }
+                  >
+                    <Bell size={13} /> {k.charAt(0).toUpperCase() + k.slice(1)}: {on ? 'On' : 'Off'}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Honest Android & Web Background Permission Status */}
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 11,
+                background: 'var(--bg-surface-alt)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: '0.8rem',
+                color: 'var(--text-secondary)',
+                display: 'flex',
+                gap: 8,
+                alignItems: 'flex-start',
+              }}
+            >
+              <Info size={16} style={{ flexShrink: 0, marginTop: 2, color: 'var(--gold-600)' }} />
+              <div>
+                <strong>Notification Status ({notifPerm.toUpperCase()}):</strong>{' '}
+                {notifNote ||
+                  'Prayer notifications use your selected city’s local time. Background Adhan delivery on Android requires notification permission and depends on system Do Not Disturb and battery optimization settings.'}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid-2">
+            {VERIFIED_ADHANS.map((a) => {
+              const selected = preferences.adhanId === a.id;
+              const isPlayingThis = playingAdhanId === a.id;
+              return (
+                <div key={a.id} className={selected ? 'card-gold' : 'card'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{a.name}</div>
+                    <div className="font-urdu" style={{ fontSize: '0.9rem', color: 'var(--emerald-700)', lineHeight: 1.7 }}>
+                      {a.nameUr}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{a.source}</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      id={`btn-preview-adhan-${a.id}`}
+                      className="btn btn-sm"
+                      onClick={() => toggleAdhanPreview(a.id, a.localUrl)}
+                    >
+                      {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}
+                      <span>{isPlayingThis ? 'Stop Preview' : 'Preview Sound'}</span>
+                    </button>
+                    <button
+                      className={`btn btn-sm ${selected ? 'btn-gold' : 'btn-primary'}`}
+                      onClick={() => {
+                        updatePreferences({ adhanId: a.id });
+                        showToast(`Selected ${a.name} as default Adhan.`);
+                      }}
+                    >
+                      {selected ? 'Selected' : 'Set Default'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* EXPLAINED CALCULATION METHODS & OPTIONAL COMMUNITY PREFERENCE */}
+      {tab === 'settings' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h3 className="section-title">{isUr ? 'عصر کا حساب (حنفی اور شافعی)' : 'Asr Juristic Calculation Explained'}</h3>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              Prayer times are computed astronomically using your location coordinates, solar depression angles (Calculation Method), and the classical Asr shadow ratio below:
+            </p>
+            <div className="grid-2">
+              <button
+                id="btn-asr-hanafi"
+                type="button"
+                className={preferences.asrMethod === 'Hanafi' ? 'card-gold' : 'card'}
+                style={{ textAlign: 'left', cursor: 'pointer' }}
+                onClick={() => updatePreferences({ asrMethod: 'Hanafi' })}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>Hanafi Asr Calculation</strong>
+                  {preferences.asrMethod === 'Hanafi' && <span className="status-pill gold">Active</span>}
+                </div>
+                <p style={{ margin: '6px 0 0', fontSize: '0.81rem', color: 'var(--text-secondary)' }}>
+                  Asr begins when an object’s shadow equals <strong>twice (2×)</strong> its height plus its noon shadow. Produces the later Asr time standard across Pakistan, India, Bangladesh, and Hanafi communities.
+                </p>
+              </button>
+
+              <button
+                id="btn-asr-shafi"
+                type="button"
+                className={preferences.asrMethod === 'Shafi' ? 'card-gold' : 'card'}
+                style={{ textAlign: 'left', cursor: 'pointer' }}
+                onClick={() => updatePreferences({ asrMethod: 'Shafi' })}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>Shafi’i / Standard Asr Calculation</strong>
+                  {preferences.asrMethod === 'Shafi' && <span className="status-pill gold">Active</span>}
+                </div>
+                <p style={{ margin: '6px 0 0', fontSize: '0.81rem', color: 'var(--text-secondary)' }}>
+                  Asr begins when an object’s shadow equals <strong>once (1×)</strong> its height plus its noon shadow. Produces the earlier Asr time followed by the Shafi’i, Maliki, and Hanbali schools.
+                </p>
+              </button>
+            </div>
+          </div>
+
+          <div className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div>
+              <h3 className="section-title">
+                {isUr ? 'اختیاری کمیونٹی ترجیح (معلوماتی)' : 'Optional Community Preference (Informational)'}
+              </h3>
+              <p style={{ margin: '4px 0 0', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
+                {isUr
+                  ? 'یہ صرف آپ کی ذاتی پروفائل کے لیے ایک اختیاری معلوماتی انتخاب ہے۔ یہ اوقاتِ نماز کے فلکیاتی حساب یا عصر کے فارمولے کو تبدیل نہیں کرتا۔'
+                  : 'This selector is an optional informational preference saved to your profile. It does NOT replace the Calculation Method or Asr Juristic Method above and does not alter astronomical prayer-time formulas.'}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {COMMUNITY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  id={`btn-community-${opt.id}`}
+                  type="button"
+                  className={`btn btn-sm ${preferences.communityPreference === opt.id ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    updatePreferences({ communityPreference: opt.id });
+                    showToast(`Community preference saved: ${opt.labelEn}`);
+                  }}
+                >
+                  {isUr ? opt.labelUr : opt.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MONTHLY TIMETABLE */}
       {tab === 'monthly' && (
         <div className="card">
           <h3 style={{ margin: '0 0 12px', fontSize: '1rem' }}>
-            {now.toLocaleString(undefined, { month: 'long', year: 'numeric' })} — {preferences.location.city}
+            {now.toLocaleString(undefined, { month: 'long', year: 'numeric' })} — {preferences.location.city} ({cityTimeZone})
           </h3>
           <div className="table-wrap">
             <table className="data-table">
@@ -346,99 +605,6 @@ export function PrayerTimesView() {
                 })}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {tab === 'adhan' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={preferences.prayerReminders.playAdhanAudio}
-                  onChange={(e) =>
-                    updatePreferences({
-                      prayerReminders: { ...preferences.prayerReminders, playAdhanAudio: e.target.checked },
-                    })
-                  }
-                />
-                <span>{isUr ? 'نماز کے وقت اذان آڈیو نوٹیفکیشن' : 'Enable Adhan audio for prayer alerts (off by default to prevent unexpected sound)'}</span>
-              </label>
-
-              <button
-                className="btn btn-sm"
-                onClick={() => {
-                  if (adhanAudioRef.current) adhanAudioRef.current.pause();
-                  setPlayingAdhanId(null);
-                  updatePreferences({
-                    prayerReminders: { ...preferences.prayerReminders, muted: !preferences.prayerReminders.muted },
-                  });
-                }}
-              >
-                {preferences.prayerReminders.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                <span>{preferences.prayerReminders.muted ? 'Muted' : 'Audio Active'}</span>
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>Adhan Volume:</span>
-              <input
-                type="range"
-                min={0.1}
-                max={1}
-                step={0.05}
-                value={preferences.prayerReminders.adhanVolume}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  updatePreferences({ prayerReminders: { ...preferences.prayerReminders, adhanVolume: v } });
-                  if (adhanAudioRef.current) adhanAudioRef.current.volume = v;
-                }}
-                style={{ flex: 1, maxWidth: 260, accentColor: '#0d543e' }}
-              />
-              <span style={{ fontSize: '0.82rem' }}>{Math.round(preferences.prayerReminders.adhanVolume * 100)}%</span>
-            </div>
-            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              Android 12–16 note: Exact alarm & notification timing respects system Do Not Disturb and battery optimization preferences.
-            </p>
-          </div>
-
-          <div className="grid-2">
-            {VERIFIED_ADHANS.map((a) => {
-              const selected = preferences.adhanId === a.id;
-              const isPlayingThis = playingAdhanId === a.id;
-              return (
-                <div key={a.id} className={selected ? 'card-gold' : 'card'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{a.name}</div>
-                    <div className="font-urdu" style={{ fontSize: '0.9rem', color: 'var(--emerald-700)', lineHeight: 1.7 }}>
-                      {a.nameUr}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{a.source}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      id={`btn-preview-adhan-${a.id}`}
-                      className="btn btn-sm"
-                      onClick={() => toggleAdhanPreview(a.id, a.localUrl)}
-                    >
-                      {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}
-                      <span>{isPlayingThis ? 'Stop' : 'Preview'}</span>
-                    </button>
-                    <button
-                      className={`btn btn-sm ${selected ? 'btn-gold' : 'btn-primary'}`}
-                      onClick={() => {
-                        updatePreferences({ adhanId: a.id });
-                        showToast(`Selected ${a.name} as default Adhan.`);
-                      }}
-                    >
-                      {selected ? 'Selected' : 'Set Default'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       )}
@@ -536,14 +702,12 @@ export function QiblaCompassView() {
           </p>
         </div>
 
-        {/* Visual Compass Dial */}
         <div className="compass-dial" style={alignedWithKaaba ? { borderColor: '#10b981', boxShadow: '0 0 28px rgba(16,185,129,0.28)' } : undefined}>
           <span style={{ position: 'absolute', top: 10, fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-muted)' }}>N</span>
           <span style={{ position: 'absolute', bottom: 10, fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-muted)' }}>S</span>
           <span style={{ position: 'absolute', right: 12, fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-muted)' }}>E</span>
           <span style={{ position: 'absolute', left: 12, fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-muted)' }}>W</span>
 
-          {/* Rotating Qibla Pointer */}
           <div
             style={{
               position: 'absolute',
@@ -560,9 +724,9 @@ export function QiblaCompassView() {
                 width: 32,
                 height: 32,
                 borderRadius: 8,
-                background: '#062c20',
-                border: '2px solid #dfc071',
-                color: '#dfc071',
+                background: '#052922',
+                border: '2px solid #e2c273',
+                color: '#e2c273',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -573,7 +737,7 @@ export function QiblaCompassView() {
             >
               🕋
             </div>
-            <div style={{ width: 4, height: 78, background: 'linear-gradient(180deg, #caa246 0%, #0d543e 100%)', borderRadius: 4 }} />
+            <div style={{ width: 4, height: 78, background: 'linear-gradient(180deg, #caa043 0%, #0d5849 100%)', borderRadius: 4 }} />
           </div>
 
           <div
@@ -581,7 +745,7 @@ export function QiblaCompassView() {
               width: 64,
               height: 64,
               borderRadius: '50%',
-              background: 'var(--bg-surface)',
+              background: 'var(--bg-surface-solid)',
               border: '2px solid var(--border-gold)',
               display: 'flex',
               flexDirection: 'column',
@@ -595,7 +759,6 @@ export function QiblaCompassView() {
           </div>
         </div>
 
-        {/* Honest Sensor Status Banner */}
         {sensorStatus === 'active' && heading !== null ? (
           <div className="status-pill online" style={{ margin: '0 auto' }}>
             <Compass size={14} /> Live Magnetometer Active • Device Heading: {heading}° {alignedWithKaaba ? '• Facing Qibla!' : ''}
@@ -626,7 +789,6 @@ export function QiblaCompassView() {
         )}
       </div>
 
-      {/* Calibration & Manual Location Fallback */}
       <div className="grid-2">
         <div className="card">
           <h3 className="section-title" style={{ marginBottom: 8 }}>
@@ -653,6 +815,7 @@ export function QiblaCompassView() {
                     country: preset.country,
                     latitude: preset.latitude,
                     longitude: preset.longitude,
+                    timeZone: preset.timeZone,
                     mode: 'manual',
                   },
                 });
@@ -661,7 +824,7 @@ export function QiblaCompassView() {
             }}
           >
             {CITY_PRESETS.map((c) => (
-              <option key={c.city} value={c.city}>
+              <option key={`${c.city}-${c.country}`} value={c.city}>
                 {c.city}, {c.country}
               </option>
             ))}
@@ -678,6 +841,11 @@ export function HijriCalendarView() {
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
+
+  const cityTimeZone =
+    preferences.location.timeZone ||
+    CITY_PRESETS.find((c) => c.city === preferences.location.city)?.timeZone ||
+    'UTC';
 
   const todayHijri = useMemo(() => getHijriDate(today, preferences.hijriOffset), [preferences.hijriOffset]);
   const grid = useMemo(
@@ -709,7 +877,7 @@ export function HijriCalendarView() {
       <div className="emerald-hero">
         <div className="emerald-hero-content" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
           <div>
-            <span className="status-pill gold" style={{ background: 'rgba(202,162,70,0.2)', color: 'var(--gold-400)' }}>
+            <span className="status-pill gold" style={{ background: 'rgba(202,160,67,0.2)', color: 'var(--gold-400)' }}>
               <Calendar size={13} /> {isUr ? 'ہجری اور عیسوی کیلنڈر' : 'Islamic Hijri & Gregorian Calendar'}
             </span>
             <h2 style={{ margin: '10px 0 4px', fontSize: '1.5rem' }}>{todayHijri.formattedEn}</h2>
@@ -717,7 +885,7 @@ export function HijriCalendarView() {
               {todayHijri.formattedAr}
             </div>
             <div style={{ fontSize: '0.84rem', opacity: 0.85, marginTop: 4 }}>
-              {today.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} • Sehri: {formatPrayerTime(todaySchedule.sehriEnd)} • Iftar: {formatPrayerTime(todaySchedule.iftar)}
+              {today.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} • Sehri: {formatPrayerTime(todaySchedule.sehriEnd, cityTimeZone)} • Iftar: {formatPrayerTime(todaySchedule.iftar, cityTimeZone)}
             </div>
           </div>
 
@@ -740,7 +908,6 @@ export function HijriCalendarView() {
         </div>
       </div>
 
-      {/* Monthly Hijri / Gregorian Calendar Grid */}
       <div className="card">
         <div className="section-head">
           <button className="btn btn-sm" onClick={prevMonth}>← Prev</button>
@@ -774,7 +941,7 @@ export function HijriCalendarView() {
                   background: isToday
                     ? 'var(--emerald-800)'
                     : hasEvent
-                    ? 'rgba(202, 162, 70, 0.16)'
+                    ? 'rgba(202, 160, 67, 0.16)'
                     : 'var(--bg-surface-alt)',
                   color: isToday ? '#fffdf5' : 'var(--text-primary)',
                   border: hasEvent || isToday ? '1px solid var(--border-gold)' : '1px solid transparent',
@@ -790,7 +957,6 @@ export function HijriCalendarView() {
         </div>
       </div>
 
-      {/* Important Islamic Dates */}
       <div className="card">
         <h3 className="section-title" style={{ marginBottom: 12 }}>
           {isUr ? 'اہم اسلامی ایام اور تہوار' : 'Important Islamic Dates (Ramadan, Eid, Ashura, Hajj)'}

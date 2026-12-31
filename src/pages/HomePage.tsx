@@ -1,21 +1,33 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
+  Bookmark,
   BookOpen,
   Calendar,
-  Clock,
+  Cloud,
+  CloudOff,
   Compass,
+  FileText,
   Headphones,
   Heart,
+  Layers,
+  LocateFixed,
+  MapPin,
+  Pause,
   Play,
   Share2,
+  ShieldCheck,
   Sparkles,
   Star,
+  Volume2,
 } from 'lucide-react';
+import { BrandFooter } from '../components/BrandFooter';
 import { useApp } from '../context/AppContext';
 import { useAudio } from '../context/AudioContext';
 import { AUTHENTIC_DUAS, AUTHENTIC_HADITHS, CITY_PRESETS } from '../data/islamicContent';
-import { SPECIAL_SELECTIONS } from '../data/specialSurahs';
+import { SEVEN_MANZILS } from '../data/manzils';
+import { getReciterById, VERIFIED_ADHANS, VERIFIED_RECITERS } from '../data/reciters';
 import {
   calculatePrayerSchedule,
   formatCountdown,
@@ -23,6 +35,7 @@ import {
   getHijriDate,
 } from '../services/prayerService';
 import { loadQuranUthmani, loadTranslation } from '../services/quranData';
+import { formatLocalDateTime, formatTemperature } from '../services/weatherAndLocation';
 
 const DAILY_AYAH_REFS: Array<{ surah: number; ayah: number }> = [
   { surah: 2, ayah: 152 },
@@ -43,14 +56,29 @@ export function HomePage() {
   const {
     meta,
     preferences,
+    updatePreferences,
     lastRead,
     readingGoal,
+    bookmarks,
     openQuran,
     openTool,
     setActiveTab,
+    weather,
+    locating,
+    detectMyLocation,
     showToast,
   } = useApp();
-  const { playSurah, resumeState, resumeLastAudio } = useAudio();
+
+  const {
+    isPlaying,
+    reciterId,
+    playSurah,
+    togglePlayPause,
+    stopAudio,
+    changeReciter,
+    resumeState,
+    resumeLastAudio,
+  } = useAudio();
 
   const isUr = preferences.language === 'ur';
   const [now, setNow] = useState(() => new Date());
@@ -63,15 +91,33 @@ export function HomePage() {
     surahName: string;
   } | null>(null);
 
+  // Quick Adhan sound preview on Home (separate from Quran Audio!)
+  const adhanPreviewRef = useRef<HTMLAudioElement | null>(null);
+  const [previewingAdhan, setPreviewingAdhan] = useState(false);
+
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (adhanPreviewRef.current) adhanPreviewRef.current.pause();
+    };
   }, []);
 
   const dayOfYear = useMemo(() => {
     const start = new Date(now.getFullYear(), 0, 0);
     return Math.floor((now.getTime() - start.getTime()) / 86400000);
   }, [now]);
+
+  const cityTimeZone = useMemo(
+    () =>
+      preferences.location.timeZone ||
+      CITY_PRESETS.find((c) => c.city === preferences.location.city)?.timeZone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone ||
+      'UTC',
+    [preferences.location.city, preferences.location.timeZone]
+  );
+
+  const localClock = useMemo(() => formatLocalDateTime(now, cityTimeZone), [now, cityTimeZone]);
 
   const schedule = useMemo(
     () =>
@@ -82,11 +128,6 @@ export function HomePage() {
         preferences.asrMethod
       ),
     [preferences.location, now.getDate(), preferences.calculationMethod, preferences.asrMethod]
-  );
-
-  const cityTimeZone = useMemo(
-    () => CITY_PRESETS.find((c) => c.city === preferences.location.city)?.timeZone,
-    [preferences.location.city]
   );
 
   const hijri = useMemo(
@@ -126,7 +167,32 @@ export function HomePage() {
   }, [dailyRef.surah, dailyRef.ayah, meta]);
 
   const lastSurahMeta = meta?.surahs[(lastRead.surah || 1) - 1];
+  const activeReciter = getReciterById(reciterId);
+  const activeAdhan = VERIFIED_ADHANS.find((a) => a.id === preferences.adhanId) || VERIFIED_ADHANS[0];
   const goalPct = Math.min(100, Math.round((readingGoal.todayAyahsRead / Math.max(1, readingGoal.dailyAyahTarget)) * 100));
+
+  const toggleHomeAdhanPreview = () => {
+    if (preferences.prayerReminders.muted) {
+      showToast('Adhan audio is muted. Open Adhan Settings to unmute.');
+      return;
+    }
+    stopAudio();
+    if (!adhanPreviewRef.current) {
+      adhanPreviewRef.current = new Audio();
+      adhanPreviewRef.current.addEventListener('ended', () => setPreviewingAdhan(false));
+    }
+    const el = adhanPreviewRef.current;
+    if (previewingAdhan && !el.paused) {
+      el.pause();
+      setPreviewingAdhan(false);
+      return;
+    }
+    el.src = activeAdhan.localUrl;
+    el.volume = preferences.prayerReminders.adhanVolume;
+    el.play()
+      .then(() => setPreviewingAdhan(true))
+      .catch(() => showToast('Unable to play Adhan preview.'));
+  };
 
   const shareText = async (title: string, text: string) => {
     try {
@@ -137,153 +203,199 @@ export function HomePage() {
         showToast(isUr ? 'کلپ بورڈ پر کاپی ہو گیا' : 'Copied to clipboard with reference.');
       }
     } catch {
-      // User dismissed share
+      // dismissed
     }
   };
 
-  const quickTools = [
-    {
-      id: 'qt-quran',
-      titleEn: 'Complete Quran',
-      titleUr: 'مکمل قرآنِ مجید',
-      subEn: '114 Surahs • 30 Paras',
-      subUr: '۱۱۴ سورتیں • ۳۰ پارے',
-      icon: <BookOpen size={20} />,
-      onClick: () => openQuran({ surah: lastRead.surah, ayah: lastRead.ayah, mode: 'surah' }),
-    },
-    {
-      id: 'qt-special',
-      titleEn: 'Popular Surahs',
-      titleUr: 'منتخب سورتیں',
-      subEn: 'Yaseen, Rahman, Mulk...',
-      subUr: 'یٰس، الرحمٰن، الملک، منزل',
-      icon: <Sparkles size={20} />,
-      onClick: () => openTool('special'),
-    },
-    {
-      id: 'qt-audio',
-      titleEn: 'Audio Tilawat',
-      titleUr: 'آڈیو تلاوت',
-      subEn: '12 Verified Qaris',
-      subUr: '۱۲ مستند قراء کرام',
-      icon: <Headphones size={20} />,
-      onClick: () => setActiveTab('audio'),
-    },
-    {
-      id: 'qt-prayer',
-      titleEn: 'Prayer & Adhan',
-      titleUr: 'اوقاتِ نماز و اذان',
-      subEn: `${preferences.location.city} Timetable`,
-      subUr: `${preferences.location.city} کے اوقات`,
-      icon: <Clock size={20} />,
-      onClick: () => openTool('prayer'),
-    },
-    {
-      id: 'qt-qibla',
-      titleEn: 'Qibla Compass',
-      titleUr: 'قبلہ نما کمپاس',
-      subEn: 'Kaaba Direction',
-      subUr: 'خانہ کعبہ کی سمت',
-      icon: <Compass size={20} />,
-      onClick: () => openTool('qibla'),
-    },
-    {
-      id: 'qt-calendar',
-      titleEn: 'Hijri Calendar',
-      titleUr: 'ہجری کیلنڈر',
-      subEn: 'Ramadan & Events',
-      subUr: 'رمضان اور اسلامی تاریخیں',
-      icon: <Calendar size={20} />,
-      onClick: () => openTool('calendar'),
-    },
-    {
-      id: 'qt-tasbeeh',
-      titleEn: 'Digital Tasbeeh',
-      titleUr: 'ڈیجیٹل تسبیح',
-      subEn: 'Dhikr Counter',
-      subUr: 'تسبیح و اذکار کاؤنٹر',
-      icon: <Heart size={20} />,
-      onClick: () => openTool('tasbeeh'),
-    },
-    {
-      id: 'qt-asma',
-      titleEn: 'Asma-ul-Husna',
-      titleUr: 'اسماء الحسنیٰ',
-      subEn: '99 Names of Allah',
-      subUr: 'اللہ کے ۹۹ مبارک نام',
-      icon: <Star size={20} />,
-      onClick: () => openTool('asma'),
-    },
-  ];
-
-  const prayerStrip = [
+  const fivePrayers = [
     { key: 'Fajr', ur: 'فجر', time: schedule.fajr },
-    { key: 'Sunrise', ur: 'طلوع', time: schedule.sunrise },
     { key: 'Dhuhr', ur: 'ظہر', time: schedule.dhuhr },
     { key: 'Asr', ur: 'عصر', time: schedule.asr },
     { key: 'Maghrib', ur: 'مغرب', time: schedule.maghrib },
     { key: 'Isha', ur: 'عشاء', time: schedule.isha },
   ];
 
+  const featuredReciters = VERIFIED_RECITERS.filter((r) =>
+    ['alafasy', 'sudais', 'shuraim', 'maher', 'sadaqat_ali'].includes(r.id)
+  );
+
   return (
-    <div className="page-container" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Luxury Emerald Mosque Hero */}
+    <div className="page-container" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* 1. LOCATION, LOCAL DATE/TIME, WEATHER + 2. NEXT PRAYER & 3. FIVE DAILY PRAYERS */}
       <section className="emerald-hero">
         <img src="/assets/hero-banner.webp" alt="" className="emerald-hero-bg" />
         <div className="emerald-hero-overlay" />
         <div className="emerald-hero-content">
+          {/* Top Location, Local Clock & Live Weather Strip */}
+          <div className="location-weather-bar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, fontSize: '0.86rem', color: 'var(--gold-400)' }}>
+                <MapPin size={15} /> {preferences.location.city}, {preferences.location.country}
+              </span>
+              <span style={{ opacity: 0.45 }}>|</span>
+              <span style={{ fontSize: '0.82rem', color: '#faf6ec' }}>
+                {localClock.dayStr}, {localClock.dateStr}
+              </span>
+              <span style={{ opacity: 0.45 }}>|</span>
+              <strong style={{ fontSize: '0.86rem', fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
+                {localClock.timeStr}
+              </strong>
+              <span style={{ fontSize: '0.73rem', color: 'rgba(250,246,236,0.72)' }}>({localClock.tzLabel})</span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {/* Live Weather or Honest Unavailable State */}
+              <div
+                id="home-weather-badge"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.09)',
+                  border: '1px solid rgba(226,194,115,0.28)',
+                  fontSize: '0.78rem',
+                }}
+              >
+                {weather.loading ? (
+                  <span>Checking weather...</span>
+                ) : weather.data ? (
+                  <>
+                    <Cloud size={14} color="#e2c273" />
+                    <strong>{formatTemperature(weather.data.temperatureC, preferences.temperatureUnit)}</strong>
+                    <span style={{ opacity: 0.85 }}>
+                      {isUr ? weather.data.conditionUr : weather.data.conditionEn}
+                    </span>
+                    <button
+                      id="btn-toggle-temp-unit"
+                      type="button"
+                      onClick={() =>
+                        updatePreferences({ temperatureUnit: preferences.temperatureUnit === 'C' ? 'F' : 'C' })
+                      }
+                      style={{
+                        border: 'none',
+                        background: 'rgba(226,194,115,0.22)',
+                        color: '#e2c273',
+                        borderRadius: 6,
+                        padding: '1px 6px',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                      }}
+                      title="Toggle Celsius / Fahrenheit"
+                    >
+                      °{preferences.temperatureUnit === 'C' ? 'F' : 'C'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <CloudOff size={13} color="#e2c273" />
+                    <span style={{ opacity: 0.85 }}>
+                      {weather.unavailableReason || 'Weather unavailable'}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Quick City Selector + GPS Detect */}
+              <select
+                id="home-city-select"
+                aria-label="Change city"
+                value={CITY_PRESETS.some((c) => c.city === preferences.location.city) ? preferences.location.city : '__custom__'}
+                onChange={(e) => {
+                  const preset = CITY_PRESETS.find((c) => c.city === e.target.value);
+                  if (preset) {
+                    updatePreferences({
+                      location: {
+                        city: preset.city,
+                        country: preset.country,
+                        latitude: preset.latitude,
+                        longitude: preset.longitude,
+                        timeZone: preset.timeZone,
+                        mode: 'manual',
+                      },
+                      calculationMethod: preset.defaultMethod,
+                    });
+                    showToast(`Updated location & prayer times to ${preset.city}.`);
+                  }
+                }}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: 9,
+                  background: 'rgba(3,22,19,0.82)',
+                  color: '#faf6ec',
+                  border: '1px solid rgba(226,194,115,0.34)',
+                  fontSize: '0.77rem',
+                }}
+              >
+                {!CITY_PRESETS.some((c) => c.city === preferences.location.city) && (
+                  <option value="__custom__">{preferences.location.city} (GPS)</option>
+                )}
+                {CITY_PRESETS.map((c) => (
+                  <option key={`${c.city}-${c.country}`} value={c.city}>
+                    {c.city}, {c.country}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                id="btn-home-gps"
+                type="button"
+                className="btn btn-sm btn-gold"
+                style={{ padding: '4px 9px', fontSize: '0.74rem' }}
+                onClick={detectMyLocation}
+                disabled={locating}
+              >
+                <LocateFixed size={13} /> {locating ? '...' : 'GPS'}
+              </button>
+            </div>
+          </div>
+
+          {/* Brand Greeting + Next Prayer Countdown */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <span className="font-arabic" style={{ color: 'var(--gold-400)', fontSize: '1.15rem' }}>
-                  السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ
-                </span>
+              <div className="font-arabic" style={{ color: 'var(--gold-400)', fontSize: '1.12rem', marginBottom: 4 }}>
+                السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ
               </div>
-              <h1 style={{ margin: 0, fontSize: 'clamp(1.45rem, 3.2vw, 2.05rem)', fontWeight: 700, letterSpacing: '-0.01em', display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 14px' }}>
-                <span className="font-urdu" style={{ color: 'var(--gold-400)' }}>
-                  نورِ تلاوت
-                </span>
-                <span className="font-display" style={{ fontSize: '0.92em', letterSpacing: '0.08em' }}>
-                  NOOR-E-TILAWAT
-                </span>
+              <h1 style={{ margin: 0, fontSize: 'clamp(1.42rem, 3.1vw, 2rem)', fontWeight: 700, display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 14px' }}>
+                <span className="font-urdu" style={{ color: 'var(--gold-400)' }}>نورِ تلاوت</span>
+                <span className="font-display" style={{ fontSize: '0.92em', letterSpacing: '0.08em' }}>NOOR-E-TILAWAT</span>
               </h1>
-              <p className="font-urdu" style={{ margin: '2px 0 10px', color: 'rgba(250, 246, 236, 0.85)', fontSize: '0.98rem' }}>
+              <p className="font-urdu" style={{ margin: '2px 0 8px', color: 'rgba(250, 246, 236, 0.86)', fontSize: '0.96rem' }}>
                 قرآن، تلاوت، اذان اور روحانی رہنمائی
               </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.82rem', color: 'rgba(250, 246, 236, 0.86)' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: '0.8rem', color: 'rgba(250, 246, 236, 0.84)' }}>
                 <span>{hijri.formattedEn}</span>
                 <span>•</span>
                 <span className="font-urdu" style={{ lineHeight: 1.5 }}>{hijri.formattedAr}</span>
                 <span>•</span>
-                <span>
-                  {now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                </span>
+                <span>Sunrise {formatPrayerTime(schedule.sunrise, cityTimeZone)}</span>
               </div>
             </div>
 
-            {/* Next Prayer Countdown Pill */}
+            {/* Next Prayer Countdown Card */}
             <div
               onClick={() => openTool('prayer')}
               style={{
                 cursor: 'pointer',
                 padding: '14px 18px',
                 borderRadius: 16,
-                background: 'rgba(4, 29, 21, 0.72)',
-                border: '1px solid rgba(223, 192, 113, 0.44)',
-                minWidth: 215,
+                background: 'rgba(3, 25, 21, 0.76)',
+                border: '1px solid rgba(226, 194, 115, 0.45)',
+                minWidth: 225,
               }}
             >
               <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--gold-400)', fontWeight: 700 }}>
-                {isUr ? 'اگلی نماز' : 'Next Prayer'} • {preferences.location.city}
+                {isUr ? 'اگلی نماز' : 'Next Prayer'} • {preferences.asrMethod} Asr
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 4 }}>
                 <span style={{ fontSize: '1.22rem', fontWeight: 700 }}>{schedule.nextPrayer}</span>
-                <span style={{ fontSize: '1rem', color: 'var(--gold-400)', fontWeight: 700 }}>
+                <span style={{ fontSize: '1.02rem', color: 'var(--gold-400)', fontWeight: 700 }}>
                   {formatPrayerTime(schedule.nextPrayerTime, cityTimeZone)}
                 </span>
               </div>
-              <div style={{ fontSize: '0.82rem', color: 'rgba(250, 246, 236, 0.82)', marginTop: 3 }}>
-                {isUr ? 'باقی وقت:' : 'Starts in'}{' '}
+              <div style={{ fontSize: '0.82rem', color: 'rgba(250, 246, 236, 0.84)', marginTop: 3 }}>
+                {isUr ? 'باقی وقت:' : 'Remaining:'}{' '}
                 <strong style={{ fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
                   {formatCountdown(schedule.nextPrayerTime, now)}
                 </strong>
@@ -291,33 +403,61 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* 6-Prayer Strip */}
+          {/* 5 Daily Prayer Times Strip + Adhan Controls */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))',
               gap: 8,
-              marginTop: 18,
+              marginTop: 16,
             }}
           >
-            {prayerStrip.map((p) => {
+            {fivePrayers.map((p) => {
               const isNext = schedule.nextPrayer === p.key;
               return (
                 <div key={p.key} className={`prayer-tile ${isNext ? 'next' : ''}`}>
-                  <span style={{ fontSize: '0.73rem', color: isNext ? 'var(--gold-400)' : 'rgba(250,246,236,0.75)', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.74rem', color: isNext ? 'var(--gold-400)' : 'rgba(250,246,236,0.76)', fontWeight: 600 }}>
                     {isUr ? p.ur : p.key}
                   </span>
-                  <span style={{ fontSize: '0.88rem', fontWeight: 700, marginTop: 3 }}>{formatPrayerTime(p.time, cityTimeZone)}</span>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 700, marginTop: 3 }}>
+                    {formatPrayerTime(p.time, cityTimeZone)}
+                  </span>
                 </div>
               );
             })}
           </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+            <span style={{ fontSize: '0.78rem', color: 'rgba(250,246,236,0.82)' }}>
+              <Bell size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Adhan: <strong>{activeAdhan.name}</strong> ({preferences.prayerReminders.muted ? 'Muted' : 'Ready'})
+            </span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                id="btn-home-adhan-preview"
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', borderColor: 'rgba(226,194,115,0.35)' }}
+                onClick={toggleHomeAdhanPreview}
+              >
+                {previewingAdhan ? <Pause size={13} /> : <Volume2 size={13} />}
+                <span>{previewingAdhan ? 'Stop Adhan' : 'Preview Adhan'}</span>
+              </button>
+              <button
+                id="btn-home-adhan-settings"
+                type="button"
+                className="btn btn-sm btn-gold"
+                onClick={() => openTool('prayer')}
+              >
+                <Bell size={13} /> {isUr ? 'اذان اور نماز ترتیبات' : 'Adhan & Prayer Settings'}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Continue Reading + Daily Goal */}
+      {/* 4. QURAN READING / RESUME READING + DAILY GOAL */}
       <section className="grid-2">
-        <div className="card-gold" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+        <div className="card-gold" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="status-pill gold">{isUr ? 'تلاوت جاری رکھیں' : 'Continue Quran Reading'}</span>
@@ -325,12 +465,12 @@ export function HomePage() {
                 {isUr ? `پارہ ${lastRead.juz} • صفحہ ${lastRead.page}` : `Para ${lastRead.juz} • Page ${lastRead.page}`}
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.22rem' }}>
+                <h2 style={{ margin: 0, fontSize: '1.18rem' }}>
                   {lastSurahMeta ? `${lastSurahMeta.number}. ${lastSurahMeta.englishName}` : `Surah ${lastRead.surah}`}
                 </h2>
-                <p style={{ margin: '3px 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                <p style={{ margin: '3px 0 0', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
                   {isUr ? `آیت نمبر ${lastRead.ayah}` : `Last read at Ayah ${lastRead.ayah}`}
                   {lastSurahMeta ? ` / ${lastSurahMeta.ayahCount}` : ''}
                 </p>
@@ -343,130 +483,200 @@ export function HomePage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               id="btn-resume-reading"
               className="btn btn-primary"
               style={{ flex: 1 }}
-              onClick={() => openQuran({ surah: lastRead.surah, ayah: lastRead.ayah, mode: 'surah' })}
+              onClick={() => openQuran({ surah: lastRead.surah, ayah: lastRead.ayah, mode: 'surah', openInReader: true })}
             >
-              <BookOpen size={17} />
+              <BookOpen size={16} />
               <span>{isUr ? 'تلاوت جاری رکھیں' : 'Resume Reading'}</span>
             </button>
-            <button
-              className="btn"
-              onClick={() => (resumeState ? resumeLastAudio() : playSurah(lastRead.surah))}
-            >
-              <Play size={16} />
+            <button className="btn" onClick={() => (resumeState ? resumeLastAudio() : playSurah(lastRead.surah))}>
+              <Play size={15} />
               <span>{isUr ? 'آڈیو سنیں' : 'Resume Audio'}</span>
             </button>
           </div>
         </div>
 
-        {/* Daily Reading Goal */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <div>
-            <div className="section-head" style={{ marginBottom: 8 }}>
+            <div className="section-head" style={{ marginBottom: 6 }}>
               <div>
-                <h2 className="section-title">{isUr ? 'روزانہ تلاوت کا ہدف' : 'Daily Reading Goal'}</h2>
+                <h2 className="section-title">{isUr ? 'روزانہ تلاوت اور قرآن فہرست' : 'Daily Goal & Quick Quran'}</h2>
                 <p className="section-subtitle">
-                  {isUr
-                    ? `آج پڑھی گئی آیات: ${readingGoal.todayAyahsRead} / ${readingGoal.dailyAyahTarget}`
-                    : `${readingGoal.todayAyahsRead} of ${readingGoal.dailyAyahTarget} Ayahs marked today`}
+                  {readingGoal.todayAyahsRead} / {readingGoal.dailyAyahTarget} Ayahs today • {readingGoal.streakDays} day streak
                 </p>
               </div>
-              <span className="status-pill gold">
-                {readingGoal.streakDays} {isUr ? 'دن سلسلہ' : 'day streak'}
-              </span>
+              <span className="status-pill gold">{goalPct}%</span>
             </div>
-            <div className="progress-track" style={{ marginTop: 10 }}>
+            <div className="progress-track">
               <div className="progress-fill" style={{ width: `${goalPct}%` }} />
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            <span>
-              {isUr ? `مجموعی تلاوت: ${readingGoal.totalAyahsRead} آیات` : `Total logged: ${readingGoal.totalAyahsRead} Ayahs`}
+
+          {/* 6. 114 SURAHS, 30 PARAS & 9. TAFSEER / URDU TRANSLATION */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              id="btn-home-114-surahs"
+              className="btn btn-sm btn-primary"
+              style={{ flex: 1 }}
+              onClick={() => openQuran({ surah: 1, mode: 'surah' })}
+            >
+              <BookOpen size={14} /> {isUr ? '۱۱۴ سورتیں' : '114 Surahs'}
+            </button>
+            <button
+              id="btn-home-30-paras"
+              className="btn btn-sm"
+              style={{ flex: 1 }}
+              onClick={() => openQuran({ surah: 1, mode: 'juz', juz: 1 })}
+            >
+              <Layers size={14} /> {isUr ? '۳۰ پارے' : '30 Paras'}
+            </button>
+            <button
+              id="btn-home-tafseer"
+              className="btn btn-sm"
+              onClick={() => openQuran({ surah: lastRead.surah || 1, ayah: lastRead.ayah || 1, mode: 'surah', openInReader: true })}
+            >
+              <FileText size={14} /> {isUr ? 'ترجمہ و تفسیر' : 'Tafseer & Urdu'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. PROMINENT MANZIL / منزل FEATURE CARD (ALL 7 MANZILS) */}
+      <section id="home-manzil-section" className="manzil-feature-card">
+        <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <span className="status-pill gold" style={{ background: 'rgba(202,160,67,0.22)', color: 'var(--gold-400)' }}>
+              <ShieldCheck size={13} /> {isUr ? 'قرآنِ مجید کی ۷ منازل' : '7 Classical Manzil Divisions'}
             </span>
-            <button className="btn btn-sm btn-ghost" onClick={() => openTool('bookmarks')}>
-              {isUr ? 'بک مارکس اور ہسٹری' : 'Bookmarks & History'} <ArrowRight size={14} />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Access Grid */}
-      <section>
-        <div className="section-head">
-          <div>
-            <h2 className="section-title">{isUr ? 'فوری رسائی' : 'Explore Noor-e-Tilawat'}</h2>
-            <p className="section-subtitle">
-              {isUr ? 'قرآن، آڈیو، نماز، قبلہ اور روزانہ اذکار' : 'Complete Quran, Audio Recitations, Prayer Times & Daily Worship'}
+            <h2 style={{ margin: '8px 0 4px', fontSize: '1.32rem', display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+              <span className="font-urdu" style={{ color: 'var(--gold-400)' }}>منزل</span>
+              <span>MANZIL — Complete 7-Day Quran Division</span>
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.83rem', color: 'rgba(250, 245, 232, 0.85)', maxWidth: 660 }}>
+              {isUr
+                ? 'سات منازل (الفاتحہ تا الناس) عربی متن، اردو ترجمہ، بک مارکس اور آڈیو تلاوت کے ساتھ۔'
+                : 'Read the complete Holy Quran in 7 verified Manzil sections with Uthmani Arabic, Urdu translation, bookmarks, and reciter audio.'}
             </p>
           </div>
-        </div>
-        <div className="grid-4">
-          {quickTools.map((qt) => (
-            <button key={qt.id} id={qt.id} className="tool-tile" onClick={qt.onClick}>
-              <div className="tool-icon-wrap">{qt.icon}</div>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{isUr ? qt.titleUr : qt.titleEn}</div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{isUr ? qt.subUr : qt.subEn}</div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Popular Surahs & Daily Recitations */}
-      <section>
-        <div className="section-head">
-          <div>
-            <h2 className="section-title">{isUr ? 'مقبول سورتیں اور روزانہ وظائف' : 'Popular Surahs & Daily Recitations'}</h2>
-            <p className="section-subtitle">
-              {isUr ? 'مکمل قرآنی متن، اردو ترجمہ اور آف لائن تلاوت' : 'Open authentic Quranic text with audio and Urdu translation'}
-            </p>
-          </div>
-          <button className="btn btn-sm" onClick={() => openTool('special')}>
-            {isUr ? 'سب دیکھیں' : 'View All'} <ArrowRight size={14} />
+          <button
+            id="btn-home-open-manzil"
+            className="btn btn-gold"
+            onClick={() => openTool('manzil')}
+          >
+            <ShieldCheck size={16} /> {isUr ? 'مکمل منزل کھولیں' : 'Open All 7 Manzils'}
           </button>
         </div>
-        <div className="grid-3">
-          {SPECIAL_SELECTIONS.slice(0, 6).map((sel) => (
-            <div key={sel.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{isUr ? sel.titleUr : sel.titleEn}</div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                    {isUr ? sel.subtitleUr : sel.subtitleEn}
-                  </div>
-                </div>
-                <span className="font-arabic" style={{ fontSize: '1.25rem', color: 'var(--gold-600)' }}>
-                  {sel.titleAr}
-                </span>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  className="btn btn-sm btn-primary"
-                  style={{ flex: 1 }}
-                  onClick={() => openQuran({ surah: sel.primarySurah, mode: 'special', specialId: sel.id })}
-                >
-                  <BookOpen size={14} /> {isUr ? 'پڑھیں' : 'Read'}
-                </button>
-                <button
-                  className="btn btn-sm"
-                  onClick={() => playSurah(sel.primarySurah)}
-                  aria-label={`Listen to ${sel.titleEn}`}
-                >
-                  <Play size={14} /> {isUr ? 'سنیں' : 'Listen'}
-                </button>
-              </div>
-            </div>
+
+        <div className="manzil-pill-strip">
+          {SEVEN_MANZILS.map((m) => (
+            <button
+              key={m.manzil}
+              id={`btn-home-manzil-${m.manzil}`}
+              className="manzil-pill-btn"
+              onClick={() =>
+                openQuran({
+                  surah: m.startSurah,
+                  ayah: 1,
+                  mode: 'manzil',
+                  manzil: m.manzil,
+                  openInReader: true,
+                })
+              }
+            >
+              <strong>{isUr ? `منزل ${m.manzil}` : `Manzil ${m.manzil}`}</strong>{' '}
+              <span style={{ opacity: 0.8 }}>({m.startSurah}–{m.endSurah})</span>
+            </button>
           ))}
         </div>
       </section>
 
-      {/* Daily Ayah, Daily Dua, and Daily Hadith */}
+      {/* 7. QURAN AUDIO & VERIFIED RECITERS SPOTLIGHT SECTION */}
+      <section className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <div>
+            <h2 className="section-title">
+              <Headphones size={17} style={{ display: 'inline', verticalAlign: '-3px', marginInlineEnd: 6, color: 'var(--emerald-700)' }} />
+              {isUr ? 'آڈیو قرآن اور مستند قراء' : 'Quran Audio & Verified Reciters'}
+            </h2>
+            <p className="section-subtitle">
+              Active Qari: <strong>{activeReciter.name}</strong> ({activeReciter.origin} • {activeReciter.style})
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              id="btn-home-play-quran"
+              className="btn btn-sm btn-primary"
+              onClick={() => (isPlaying ? togglePlayPause() : playSurah(lastRead.surah || 1))}
+            >
+              {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+              <span>{isPlaying ? 'Pause Tilawat' : 'Play Tilawat'}</span>
+            </button>
+            <button id="btn-home-all-reciters" className="btn btn-sm" onClick={() => setActiveTab('audio')}>
+              All {VERIFIED_RECITERS.length} Reciters <ArrowRight size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {featuredReciters.map((r) => {
+            const active = r.id === reciterId;
+            return (
+              <button
+                key={r.id}
+                className={`btn btn-sm ${active ? 'btn-gold' : ''}`}
+                onClick={() => {
+                  changeReciter(r.id);
+                  showToast(`Switched Quran reciter to ${r.name}`);
+                }}
+              >
+                <Volume2 size={13} /> {r.name} ({r.region})
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 8–13. COMPACT ESSENTIAL ISLAMIC TOOLS GRID */}
+      <section>
+        <div className="section-head">
+          <div>
+            <h2 className="section-title">{isUr ? 'اسلامی ٹولز اور روزانہ عبادات' : 'Essential Islamic Tools'}</h2>
+            <p className="section-subtitle">
+              {isUr ? 'اذان، قبلہ، تسبیح، ہجری کیلنڈر، بک مارکس اور اسماء الحسنیٰ' : 'Adhan, Qibla, Tasbeeh, Hijri Calendar, Bookmarks, Duas & Asma-ul-Husna'}
+            </p>
+          </div>
+          <button className="btn btn-sm" onClick={() => openTool('hub')}>
+            {isUr ? 'تمام ٹولز' : 'All Tools'} <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <div className="grid-4">
+          {[
+            { id: 'qt-prayer', titleEn: 'Adhan & Prayer', titleUr: 'اذان اور نماز', subEn: `${preferences.location.city} • 5 Prayers`, subUr: 'اوقات اور اذان', icon: <Bell size={19} />, onClick: () => openTool('prayer') },
+            { id: 'qt-qibla', titleEn: 'Qibla Compass', titleUr: 'قبلہ نما کمپاس', subEn: 'Kaaba Direction', subUr: 'خانہ کعبہ کی سمت', icon: <Compass size={19} />, onClick: () => openTool('qibla') },
+            { id: 'qt-tasbeeh', titleEn: 'Digital Tasbeeh', titleUr: 'ڈیجیٹل تسبیح', subEn: 'Dhikr & Haptics', subUr: 'تسبیح و اذکار', icon: <Heart size={19} />, onClick: () => openTool('tasbeeh') },
+            { id: 'qt-calendar', titleEn: 'Hijri Calendar', titleUr: 'ہجری کیلنڈر', subEn: hijri.monthNameEn, subUr: 'رمضان اور تہوار', icon: <Calendar size={19} />, onClick: () => openTool('calendar') },
+            { id: 'qt-bookmarks', titleEn: 'Bookmarks', titleUr: 'بک مارکس', subEn: `${bookmarks.length} Saved Items`, subUr: `${bookmarks.length} محفوظ`, icon: <Bookmark size={19} />, onClick: () => openTool('bookmarks') },
+            { id: 'qt-special', titleEn: 'Popular Surahs', titleUr: 'منتخب سورتیں', subEn: 'Yaseen, Rahman, Mulk', subUr: 'یٰس، الرحمٰن، الملک', icon: <Sparkles size={19} />, onClick: () => openTool('special') },
+            { id: 'qt-asma', titleEn: 'Asma-ul-Husna', titleUr: 'اسماء الحسنیٰ', subEn: '99 Names of Allah', subUr: 'اللہ کے ۹۹ نام', icon: <Star size={19} />, onClick: () => openTool('asma') },
+            { id: 'qt-duas', titleEn: 'Duas & Azkar', titleUr: 'دعائیں اور اذکار', subEn: 'Morning & Evening', subUr: 'صبح و شام کے اذکار', icon: <BookOpen size={19} />, onClick: () => openTool('duas') },
+          ].map((qt) => (
+            <button key={qt.id} id={qt.id} className="tool-tile" onClick={qt.onClick}>
+              <div className="tool-icon-wrap">{qt.icon}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{isUr ? qt.titleUr : qt.titleEn}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{isUr ? qt.subUr : qt.subEn}</div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* DAILY AYAH, DAILY DUA & DAILY HADITH */}
       <section className="grid-2">
-        {/* Daily Quran Ayah */}
-        <article className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <article className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="section-head" style={{ marginBottom: 0 }}>
             <span className="status-pill gold">{isUr ? 'آج کی قرآنی آیت' : 'Daily Quran Ayah'}</span>
             {dailyAyah && (
@@ -477,17 +687,17 @@ export function HomePage() {
           </div>
           {dailyAyah ? (
             <>
-              <div className="font-quran" style={{ fontSize: '1.55rem', textAlign: 'right' }}>
+              <div className="font-quran" style={{ fontSize: '1.5rem', textAlign: 'right' }}>
                 {dailyAyah.arabic}
               </div>
-              <div className="font-urdu" style={{ fontSize: '1.05rem', color: 'var(--text-primary)', textAlign: 'right' }}>
+              <div className="font-urdu" style={{ fontSize: '1.02rem', color: 'var(--text-primary)', textAlign: 'right' }}>
                 {dailyAyah.urdu}
               </div>
-              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>{dailyAyah.english}</p>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{dailyAyah.english}</p>
               <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
                 <button
                   className="btn btn-sm btn-primary"
-                  onClick={() => openQuran({ surah: dailyAyah.surah, ayah: dailyAyah.ayah, mode: 'surah' })}
+                  onClick={() => openQuran({ surah: dailyAyah.surah, ayah: dailyAyah.ayah, mode: 'surah', openInReader: true })}
                 >
                   {isUr ? 'سورۃ کھولیں' : 'Read in Surah'}
                 </button>
@@ -505,59 +715,45 @@ export function HomePage() {
               </div>
             </>
           ) : (
-            <p style={{ color: 'var(--text-muted)' }}>Loading Daily Ayah from verified Uthmani Quran...</p>
+            <p style={{ color: 'var(--text-muted)' }}>Loading Daily Ayah...</p>
           )}
         </article>
 
-        {/* Daily Authentic Dua & Hadith */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <article className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="section-head" style={{ marginBottom: 0 }}>
               <span className="status-pill online">{isUr ? 'آج کی مسنون دعا' : 'Daily Authentic Dua'}</span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{dailyDua.reference}</span>
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{dailyDua.reference}</span>
             </div>
-            <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{isUr ? dailyDua.titleUr : dailyDua.titleEn}</div>
-            <div className="font-arabic" style={{ fontSize: '1.35rem', textAlign: 'right', lineHeight: 2 }}>
+            <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{isUr ? dailyDua.titleUr : dailyDua.titleEn}</div>
+            <div className="font-arabic" style={{ fontSize: '1.32rem', textAlign: 'right', lineHeight: 2 }}>
               {dailyDua.ar}
             </div>
-            <div className="font-urdu" style={{ fontSize: '0.96rem', textAlign: 'right', color: 'var(--text-secondary)' }}>
+            <div className="font-urdu" style={{ fontSize: '0.94rem', textAlign: 'right', color: 'var(--text-secondary)' }}>
               {dailyDua.ur}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button className="btn btn-sm btn-ghost" onClick={() => openTool('duas')}>
-                {isUr ? 'مزید دعائیں اور اذکار' : 'All Duas & Azkar'} <ArrowRight size={14} />
-              </button>
-              <button
-                className="btn btn-sm"
-                onClick={() =>
-                  shareText(
-                    dailyDua.titleEn,
-                    `${dailyDua.ar}\n\n${dailyDua.ur}\n\n${dailyDua.en}\n(${dailyDua.reference})`
-                  )
-                }
-              >
-                <Share2 size={14} />
-              </button>
             </div>
           </article>
 
           <article className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="section-head" style={{ marginBottom: 0 }}>
               <span className="status-pill">{isUr ? 'آج کی مستند حدیث' : 'Daily Authentic Hadith'}</span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{dailyHadith.source}</span>
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{dailyHadith.source}</span>
             </div>
-            <div className="font-arabic" style={{ fontSize: '1.25rem', textAlign: 'right', lineHeight: 1.9 }}>
+            <div className="font-arabic" style={{ fontSize: '1.22rem', textAlign: 'right', lineHeight: 1.9 }}>
               {dailyHadith.ar}
             </div>
-            <div className="font-urdu" style={{ fontSize: '0.95rem', textAlign: 'right', color: 'var(--text-primary)' }}>
+            <div className="font-urdu" style={{ fontSize: '0.93rem', textAlign: 'right', color: 'var(--text-primary)' }}>
               {dailyHadith.ur}
             </div>
-            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            <p style={{ margin: 0, fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
               “{dailyHadith.en}” — <strong>{dailyHadith.narrator}</strong> ({dailyHadith.source})
             </p>
           </article>
         </div>
       </section>
+
+      {/* PREMIUM DEVELOPER BRANDING FOOTER */}
+      <BrandFooter />
     </div>
   );
 }

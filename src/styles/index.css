@@ -31,37 +31,43 @@
 }
 
 :root {
-  /* Core Brand Tokens — Deep Emerald, Antique Gold, Warm Ivory */
-  --emerald-950: #041d15;
-  --emerald-900: #062c20;
-  --emerald-800: #083b2c;
-  --emerald-700: #0d543e;
-  --emerald-600: #136e52;
-  --emerald-100: #e3f0ea;
-  --emerald-50: #f0f7f4;
+  /* Core Brand Tokens — Deep Emerald, Dark Teal, Antique Gold, Warm Cream */
+  --emerald-950: #031915;
+  --emerald-900: #052922;
+  --emerald-850: #07352c;
+  --emerald-800: #094136;
+  --emerald-700: #0d5849;
+  --emerald-600: #13725e;
+  --teal-900: #062b2c;
+  --teal-800: #0a3e3f;
+  --emerald-100: #e2f0ec;
+  --emerald-50: #eff7f5;
 
-  --gold-700: #8f6b1c;
-  --gold-600: #b2892d;
-  --gold-500: #caa246;
-  --gold-400: #dfc071;
-  --gold-200: #f2e4bd;
-  --gold-100: #faf3df;
+  --gold-700: #876317;
+  --gold-600: #ae8429;
+  --gold-500: #caa043;
+  --gold-400: #e2c273;
+  --gold-200: #f3e5be;
+  --gold-100: #fbf4e1;
 
-  /* Day Theme Surfaces */
-  --bg-page: #f7f3ea;
-  --bg-surface: #fffdf8;
-  --bg-surface-alt: #f2eadc;
-  --bg-mushaf: #fcf8ee;
+  /* Day Theme Surfaces — Warm Cream + Translucent Glass Depth */
+  --bg-page: #f6f1e6;
+  --bg-surface: rgba(255, 253, 248, 0.92);
+  --bg-surface-solid: #fffdf8;
+  --bg-surface-alt: #f0e8d9;
+  --bg-mushaf: #fdfaf2;
   --bg-elevated: #ffffff;
-  --text-primary: #10241d;
-  --text-secondary: #435c53;
-  --text-muted: #6c8078;
-  --text-arabic: #0b221a;
-  --border-subtle: rgba(13, 84, 62, 0.12);
-  --border-gold: rgba(178, 137, 45, 0.35);
-  --shadow-sm: 0 2px 10px rgba(6, 44, 32, 0.06);
-  --shadow-md: 0 8px 28px rgba(6, 44, 32, 0.09);
-  --shadow-lg: 0 16px 42px rgba(4, 29, 21, 0.14);
+  --text-primary: #0f241f;
+  --text-secondary: #3f5952;
+  --text-muted: #657c75;
+  --text-arabic: #09201a;
+  --border-subtle: rgba(13, 88, 73, 0.13);
+  --border-gold: rgba(174, 132, 41, 0.36);
+  --glass-highlight: rgba(255, 255, 255, 0.72);
+  --shadow-sm: 0 3px 12px rgba(5, 41, 34, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --shadow-md: 0 10px 28px rgba(5, 41, 34, 0.09), 0 2px 6px rgba(5, 41, 34, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-lg: 0 18px 46px rgba(3, 25, 21, 0.18), 0 4px 14px rgba(3, 25, 21, 0.1);
+  --shadow-3d-gold: 0 8px 24px rgba(174, 132, 41, 0.2), inset 0 1px 0 rgba(255, 248, 224, 0.72);
 
   /* Typography */
   --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -71,30 +77,37 @@
   --font-urdu: 'Noto Nastaliq Urdu Local', 'Jameel Noori Nastaleeq', 'Nafees Nastaleeq', serif;
 
   /* Layout */
-  --sidebar-width: 268px;
+  --sidebar-width: 272px;
   --bottom-nav-height: 68px;
   --mini-player-height: 66px;
   --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
+
+  /* Subtle Islamic 8-Point Star Geometric SVG Background (Day) */
+  --islamic-geo-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%239b7828' stroke-opacity='0.065' stroke-width='0.9'%3E%3Cpolygon points='48,6 59,37 90,48 59,59 48,90 37,59 6,48 37,37'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='12'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 [data-theme='night'] {
-  --bg-page: #061712;
-  --bg-surface: #0b221b;
-  --bg-surface-alt: #102d24;
-  --bg-mushaf: #091d16;
-  --bg-elevated: #123329;
-  --text-primary: #f2ede1;
-  --text-secondary: #bdd0c7;
-  --text-muted: #84a196;
-  --text-arabic: #f8f2e4;
-  --border-subtle: rgba(202, 162, 70, 0.16);
-  --border-gold: rgba(223, 192, 113, 0.34);
-  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.5);
+  --bg-page: #051614;
+  --bg-surface: rgba(10, 34, 30, 0.88);
+  --bg-surface-solid: #0a221e;
+  --bg-surface-alt: #0f2f29;
+  --bg-mushaf: #081c19;
+  --bg-elevated: #123831;
+  --text-primary: #f3eee2;
+  --text-secondary: #bed2cb;
+  --text-muted: #84a399;
+  --text-arabic: #faf4e6;
+  --border-subtle: rgba(202, 160, 67, 0.17);
+  --border-gold: rgba(226, 194, 115, 0.36);
+  --glass-highlight: rgba(226, 194, 115, 0.08);
+  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(226, 194, 115, 0.08);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(226, 194, 115, 0.11);
+  --shadow-lg: 0 22px 52px rgba(0, 0, 0, 0.56);
+  --shadow-3d-gold: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(226, 194, 115, 0.22);
+  --islamic-geo-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23e2c273' stroke-opacity='0.055' stroke-width='0.9'%3E%3Cpolygon points='48,6 59,37 90,48 59,59 48,90 37,59 6,48 37,37'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='12'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 *,
@@ -110,10 +123,21 @@ body,
   padding: 0;
   min-height: 100%;
   background-color: var(--bg-page);
+  background-image: radial-gradient(circle at 12% 0%, rgba(13, 88, 73, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(202, 160, 67, 0.07), transparent 40%),
+    var(--islamic-geo-svg);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+[data-theme='night'] body,
+[data-theme='night'] #root {
+  background-image: radial-gradient(circle at 15% 0%, rgba(19, 114, 94, 0.16), transparent 46%),
+    radial-gradient(circle at 85% 15%, rgba(202, 160, 67, 0.08), transparent 42%),
+    var(--islamic-geo-svg);
 }
 
 body {
@@ -150,7 +174,7 @@ a {
   direction: rtl;
   unicode-bidi: isolate;
   color: var(--text-arabic);
-  line-height: 2.25;
+  line-height: 2.28;
   word-spacing: 0.08em;
 }
 
@@ -158,7 +182,7 @@ a {
   font-family: var(--font-urdu);
   direction: rtl;
   unicode-bidi: isolate;
-  line-height: 2.35;
+  line-height: 2.38;
   letter-spacing: 0;
 }
 
@@ -166,19 +190,10 @@ a {
   font-family: var(--font-display);
 }
 
-/* Subtle Islamic Geometric Pattern */
-.islamic-pattern {
-  background-image: radial-gradient(rgba(202, 162, 70, 0.12) 1px, transparent 1px),
-    radial-gradient(rgba(202, 162, 70, 0.07) 1px, transparent 1px);
-  background-size: 26px 26px;
-  background-position: 0 0, 13px 13px;
-}
-
 /* App Shell */
 .app-shell {
   display: flex;
   min-height: 100vh;
-  background: var(--bg-page);
 }
 
 /* Desktop Sidebar Rail */
@@ -193,11 +208,14 @@ a {
     left: 0;
     bottom: 0;
     width: var(--sidebar-width);
-    background: linear-gradient(180deg, var(--emerald-900) 0%, var(--emerald-950) 100%);
+    background: linear-gradient(175deg, var(--emerald-900) 0%, var(--teal-900) 52%, var(--emerald-950) 100%);
+    background-image: linear-gradient(175deg, rgba(5, 41, 34, 0.96) 0%, rgba(6, 43, 44, 0.97) 55%, rgba(3, 25, 21, 0.99) 100%),
+      var(--islamic-geo-svg);
     color: #f6f1e4;
     display: flex;
     flex-direction: column;
-    border-right: 1px solid rgba(202, 162, 70, 0.22);
+    border-right: 1px solid rgba(226, 194, 115, 0.24);
+    box-shadow: 6px 0 32px rgba(3, 25, 21, 0.22);
     z-index: 40;
     overflow-y: auto;
   }
@@ -208,21 +226,22 @@ a {
   align-items: center;
   gap: 12px;
   padding: 20px 18px 16px;
-  border-bottom: 1px solid rgba(202, 162, 70, 0.18);
+  border-bottom: 1px solid rgba(226, 194, 115, 0.2);
 }
 
 .sidebar-logo {
   width: 46px;
   height: 46px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(223, 192, 113, 0.48);
+  border-radius: 13px;
+  border: 1.5px solid rgba(226, 194, 115, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
   object-fit: cover;
   flex-shrink: 0;
 }
 
 .sidebar-title-ur {
   font-family: var(--font-urdu);
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   color: var(--gold-400);
   line-height: 1.6;
 }
@@ -237,10 +256,10 @@ a {
 
 .sidebar-section-label {
   padding: 14px 18px 6px;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: rgba(223, 192, 113, 0.72);
+  letter-spacing: 0.15em;
+  color: rgba(226, 194, 115, 0.72);
   font-weight: 700;
 }
 
@@ -248,7 +267,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 0 10px 16px;
+  padding: 0 10px 14px;
 }
 
 .sidebar-btn {
@@ -261,22 +280,22 @@ a {
   border: none;
   background: transparent;
   color: rgba(246, 241, 228, 0.84);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 500;
   text-align: left;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.16s ease;
 }
 
 .sidebar-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
 }
 
 .sidebar-btn.active {
-  background: rgba(202, 162, 70, 0.18);
+  background: linear-gradient(90deg, rgba(202, 160, 67, 0.24) 0%, rgba(202, 160, 67, 0.09) 100%);
   color: var(--gold-400);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--gold-400);
+  box-shadow: inset 3px 0 0 var(--gold-400), 0 4px 12px rgba(0, 0, 0, 0.16);
 }
 
 /* Main Content Area */
@@ -312,13 +331,15 @@ a {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  background: rgba(251, 248, 241, 0.88);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(250, 246, 237, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border-gold);
+  box-shadow: 0 2px 14px rgba(5, 41, 34, 0.05);
 }
 
 [data-theme='night'] .top-bar {
-  background: rgba(6, 23, 18, 0.88);
+  background: rgba(5, 22, 20, 0.86);
 }
 
 .top-bar-left {
@@ -369,18 +390,20 @@ a {
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-primary);
-  transition: all 0.16s ease;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.18s ease;
 }
 
 .icon-btn:hover {
   border-color: var(--border-gold);
   background: var(--bg-surface-alt);
+  transform: translateY(-1px);
 }
 
 .icon-btn.primary {
-  background: var(--emerald-800);
+  background: linear-gradient(135deg, var(--emerald-800) 0%, var(--teal-800) 100%);
   color: var(--gold-400);
-  border-color: rgba(202, 162, 70, 0.35);
+  border-color: rgba(226, 194, 115, 0.4);
 }
 
 .status-pill {
@@ -389,7 +412,7 @@ a {
   gap: 6px;
   padding: 5px 11px;
   border-radius: var(--radius-pill);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -397,7 +420,7 @@ a {
 }
 
 .status-pill.online {
-  border-color: rgba(19, 110, 82, 0.25);
+  border-color: rgba(19, 114, 94, 0.28);
   color: var(--emerald-600);
 }
 
@@ -411,7 +434,7 @@ a {
 }
 
 .status-pill.gold {
-  background: rgba(202, 162, 70, 0.14);
+  background: linear-gradient(135deg, rgba(202, 160, 67, 0.18) 0%, rgba(226, 194, 115, 0.1) 100%);
   border-color: var(--border-gold);
   color: var(--gold-700);
 }
@@ -423,7 +446,7 @@ a {
 /* Content Container */
 .page-container {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 18px 16px 28px;
 }
@@ -434,31 +457,89 @@ a {
   }
 }
 
-/* Cards & Surfaces */
+/* Glass-like 3D Depth Cards */
 .card {
   background: var(--bg-surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   padding: 18px;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .card-gold {
-  background: var(--bg-surface);
+  background: linear-gradient(160deg, var(--bg-surface) 0%, rgba(251, 244, 225, 0.6) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-gold);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-3d-gold);
   padding: 18px;
+  position: relative;
 }
 
+[data-theme='night'] .card-gold {
+  background: linear-gradient(160deg, rgba(11, 38, 34, 0.94) 0%, rgba(8, 28, 27, 0.96) 100%);
+}
+
+/* Prominent 3D Manzil Showcase Card */
+.manzil-feature-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  background: linear-gradient(135deg, #06312a 0%, #0b4a40 52%, #052626 100%);
+  color: #faf5e8;
+  border: 1.5px solid rgba(226, 194, 115, 0.48);
+  box-shadow: 0 16px 38px rgba(4, 28, 24, 0.24), inset 0 1px 0 rgba(255, 246, 214, 0.24);
+}
+
+.manzil-feature-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--islamic-geo-svg);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.manzil-pill-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.manzil-pill-btn {
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 194, 115, 0.36);
+  background: rgba(4, 24, 21, 0.56);
+  color: #f8f1e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.18s ease;
+}
+
+.manzil-pill-btn:hover {
+  background: rgba(202, 160, 67, 0.28);
+  border-color: var(--gold-400);
+  transform: translateY(-2px);
+}
+
+/* Emerald Mosque Hero Banner */
 .emerald-hero {
   position: relative;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: linear-gradient(135deg, #062f22 0%, #0a4633 55%, #041d15 100%);
+  background: linear-gradient(135deg, #04251f 0%, #09453a 52%, #05292a 100%);
   color: #faf6ec;
-  border: 1px solid rgba(223, 192, 113, 0.32);
-  box-shadow: var(--shadow-lg);
+  border: 1.5px solid rgba(226, 194, 115, 0.38);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 245, 212, 0.22);
 }
 
 .emerald-hero-bg {
@@ -467,27 +548,42 @@ a {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.28;
+  opacity: 0.26;
   pointer-events: none;
 }
 
 .emerald-hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(125deg, rgba(4, 29, 21, 0.9) 0%, rgba(6, 44, 32, 0.72) 55%, rgba(4, 29, 21, 0.88) 100%);
+  background: linear-gradient(125deg, rgba(3, 25, 21, 0.92) 0%, rgba(7, 50, 44, 0.74) 55%, rgba(4, 26, 26, 0.9) 100%);
   pointer-events: none;
 }
 
 .emerald-hero-content {
   position: relative;
   z-index: 2;
-  padding: 24px;
+  padding: 22px;
 }
 
 @media (min-width: 768px) {
   .emerald-hero-content {
-    padding: 30px 32px;
+    padding: 28px 32px;
   }
+}
+
+/* Location, Local Time & Weather Strip */
+.location-weather-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(3, 22, 19, 0.62);
+  border: 1px solid rgba(226, 194, 115, 0.3);
+  backdrop-filter: blur(10px);
+  margin-bottom: 16px;
 }
 
 /* Buttons */
@@ -499,16 +595,18 @@ a {
   padding: 10px 16px;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-surface-solid);
   color: var(--text-primary);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 600;
-  transition: all 0.16s ease;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn:hover:not(:disabled) {
   border-color: var(--border-gold);
   transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
 }
 
 .btn:disabled {
@@ -519,7 +617,8 @@ a {
 .btn-primary {
   background: linear-gradient(135deg, var(--emerald-800) 0%, var(--emerald-700) 100%);
   color: #fffdf7;
-  border-color: rgba(223, 192, 113, 0.35);
+  border-color: rgba(226, 194, 115, 0.38);
+  box-shadow: 0 6px 18px rgba(7, 53, 44, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -527,10 +626,11 @@ a {
 }
 
 .btn-gold {
-  background: linear-gradient(135deg, #c69a39 0%, #dfc071 100%);
-  color: #08231a;
-  border-color: #b2892d;
+  background: linear-gradient(135deg, #b88b2b 0%, #e4c372 52%, #c99d3e 100%);
+  color: #06211c;
+  border-color: #a67c22;
   font-weight: 700;
+  box-shadow: 0 6px 18px rgba(174, 132, 41, 0.28), inset 0 1px 0 rgba(255, 250, 232, 0.65);
 }
 
 .btn-gold:hover:not(:disabled) {
@@ -540,17 +640,19 @@ a {
 .btn-ghost {
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
   color: var(--text-secondary);
 }
 
 .btn-ghost:hover:not(:disabled) {
   background: var(--bg-surface-alt);
   color: var(--text-primary);
+  box-shadow: none;
 }
 
 .btn-sm {
   padding: 7px 12px;
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   border-radius: 10px;
 }
 
@@ -561,9 +663,9 @@ a {
   padding: 10px 13px;
   border-radius: 11px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-surface-solid);
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.89rem;
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -571,14 +673,14 @@ a {
 .input:focus,
 .select:focus {
   border-color: var(--gold-500);
-  box-shadow: 0 0 0 3px rgba(202, 162, 70, 0.16);
+  box-shadow: 0 0 0 3px rgba(202, 160, 67, 0.18);
 }
 
 /* Tabs / Segmented Controls */
 .segmented {
   display: inline-flex;
   padding: 4px;
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-subtle);
   gap: 4px;
@@ -590,16 +692,16 @@ a {
   background: transparent;
   color: var(--text-secondary);
   padding: 7px 14px;
-  border-radius: 9px;
-  font-size: 0.84rem;
+  border-radius: 10px;
+  font-size: 0.83rem;
   font-weight: 600;
-  transition: all 0.16s ease;
+  transition: all 0.18s ease;
 }
 
 .segmented-btn.active {
-  background: var(--emerald-800);
+  background: linear-gradient(135deg, var(--emerald-800) 0%, var(--teal-800) 100%);
   color: var(--gold-400);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 4px 12px rgba(5, 41, 34, 0.2);
 }
 
 /* Grids */
@@ -652,28 +754,29 @@ a {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
 .section-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.04rem;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .section-subtitle {
   margin: 2px 0 0;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   color: var(--text-muted);
 }
 
-/* Mushaf Quran Reading Experience */
+/* Illuminated Mushaf Quran Reading Frame — Calm, High-Contrast, Zero Distraction */
 .mushaf-frame {
   background: var(--bg-mushaf);
   border: 2px solid var(--border-gold);
   border-radius: var(--radius-lg);
   padding: 20px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-md), inset 0 0 0 4px rgba(202, 160, 67, 0.08);
   position: relative;
 }
 
@@ -681,9 +784,10 @@ a {
   text-align: center;
   padding: 18px 16px;
   border-radius: 16px;
-  background: linear-gradient(135deg, var(--emerald-900) 0%, var(--emerald-800) 100%);
+  background: linear-gradient(135deg, var(--emerald-900) 0%, var(--teal-800) 55%, var(--emerald-800) 100%);
   color: #faf4e6;
-  border: 1.5px solid rgba(223, 192, 113, 0.48);
+  border: 1.5px solid rgba(226, 194, 115, 0.52);
+  box-shadow: 0 10px 26px rgba(5, 41, 34, 0.2), inset 0 1px 0 rgba(255, 245, 212, 0.24);
   margin-bottom: 18px;
 }
 
@@ -709,7 +813,7 @@ a {
 }
 
 .ayah-card.playing {
-  background: rgba(202, 162, 70, 0.12);
+  background: rgba(202, 160, 67, 0.12);
   border: 1px solid var(--border-gold);
 }
 
@@ -730,7 +834,7 @@ a {
   border-radius: var(--radius-pill);
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-gold);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   font-weight: 700;
   color: var(--emerald-700);
 }
@@ -770,7 +874,7 @@ a {
 
 .mushaf-flow-ayah:hover,
 .mushaf-flow-ayah.playing {
-  background: rgba(202, 162, 70, 0.22);
+  background: rgba(202, 160, 67, 0.22);
 }
 
 .tafsir-drawer-box {
@@ -790,33 +894,37 @@ a {
   padding: 12px 10px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(223, 192, 113, 0.18);
+  border: 1px solid rgba(226, 194, 115, 0.18);
+  backdrop-filter: blur(8px);
   text-align: center;
+  transition: transform 0.18s ease, border-color 0.18s ease;
 }
 
 .prayer-tile.next {
-  background: rgba(202, 162, 70, 0.22);
+  background: linear-gradient(155deg, rgba(202, 160, 67, 0.28) 0%, rgba(174, 132, 41, 0.14) 100%);
   border-color: var(--gold-400);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }
 
-/* Quick Tool Tile */
+/* Quick Tool Tile — Subtle 3D Glass Card */
 .tool-tile {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 16px;
+  padding: 15px;
   border-radius: 16px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
+  backdrop-filter: blur(10px);
   text-align: left;
-  transition: all 0.18s ease;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: var(--shadow-sm);
 }
 
 .tool-tile:hover {
   border-color: var(--border-gold);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
 
@@ -827,13 +935,78 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(8, 59, 44, 0.12) 0%, rgba(202, 162, 70, 0.18) 100%);
+  background: linear-gradient(135deg, rgba(9, 65, 54, 0.14) 0%, rgba(202, 160, 67, 0.22) 100%);
+  border: 1px solid rgba(202, 160, 67, 0.24);
   color: var(--emerald-700);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 [data-theme='night'] .tool-icon-wrap {
-  background: rgba(202, 162, 70, 0.16);
+  background: linear-gradient(135deg, rgba(202, 160, 67, 0.22) 0%, rgba(19, 114, 94, 0.22) 100%);
   color: var(--gold-400);
+  box-shadow: inset 0 1px 0 rgba(226, 194, 115, 0.18);
+}
+
+/* Premium 3D Islamic Brand Footer */
+.brand-footer {
+  margin-top: 26px;
+  padding: 24px 20px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(145deg, var(--emerald-900) 0%, var(--teal-900) 50%, var(--emerald-950) 100%);
+  color: #f6f0e1;
+  border: 1px solid rgba(226, 194, 115, 0.36);
+  box-shadow: 0 14px 34px rgba(3, 25, 21, 0.2), inset 0 1px 0 rgba(255, 245, 212, 0.18);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.brand-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--islamic-geo-svg);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.brand-footer-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-footer-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 340px;
+  margin-bottom: 4px;
+}
+
+.brand-footer-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(226, 194, 115, 0.6), transparent);
+}
+
+.brand-footer-studio {
+  display: inline-block;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(226, 194, 115, 0.22) 0%, rgba(174, 132, 41, 0.12) 100%);
+  border: 1px solid rgba(226, 194, 115, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 248, 224, 0.35);
+  color: var(--gold-400);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
 /* Bottom Navigation (Mobile & Tablet) */
@@ -844,12 +1017,12 @@ a {
   bottom: 0;
   height: var(--bottom-nav-height);
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-solid);
+  border-top: 1px solid var(--border-gold);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   z-index: 45;
-  box-shadow: 0 -4px 20px rgba(4, 29, 21, 0.08);
+  box-shadow: 0 -4px 20px rgba(3, 25, 21, 0.1);
 }
 
 @media (min-width: 1024px) {
@@ -887,9 +1060,9 @@ a {
   right: 10px;
   bottom: calc(var(--bottom-nav-height) + 8px);
   z-index: 44;
-  background: linear-gradient(135deg, var(--emerald-900) 0%, var(--emerald-800) 100%);
+  background: linear-gradient(135deg, var(--emerald-900) 0%, var(--teal-800) 100%);
   color: #faf5e8;
-  border: 1px solid rgba(223, 192, 113, 0.42);
+  border: 1px solid rgba(226, 194, 115, 0.48);
   border-radius: 16px;
   padding: 10px 14px;
   box-shadow: var(--shadow-lg);
@@ -911,7 +1084,7 @@ a {
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 22, 16, 0.62);
+  background: rgba(3, 20, 17, 0.64);
   backdrop-filter: blur(4px);
   z-index: 60;
 }
@@ -921,12 +1094,12 @@ a {
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(310px, 86vw);
-  background: linear-gradient(180deg, var(--emerald-900) 0%, var(--emerald-950) 100%);
+  width: min(312px, 86vw);
+  background: linear-gradient(180deg, var(--emerald-900) 0%, var(--teal-900) 50%, var(--emerald-950) 100%);
   color: #f6f1e4;
   z-index: 61;
   overflow-y: auto;
-  border-right: 1px solid rgba(223, 192, 113, 0.3);
+  border-right: 1px solid rgba(226, 194, 115, 0.32);
   box-shadow: var(--shadow-lg);
 }
 
@@ -954,7 +1127,7 @@ a {
   margin: 0 auto;
   border-radius: 50%;
   border: 3px solid var(--border-gold);
-  background: radial-gradient(circle at center, var(--bg-surface) 0%, var(--bg-surface-alt) 100%);
+  background: radial-gradient(circle at center, var(--bg-surface-solid) 0%, var(--bg-surface-alt) 100%);
   box-shadow: var(--shadow-md);
   display: flex;
   align-items: center;
@@ -973,7 +1146,7 @@ a {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 14px 36px rgba(6, 44, 32, 0.32);
+  box-shadow: 0 14px 36px rgba(5, 41, 34, 0.34), inset 0 2px 6px rgba(255, 248, 224, 0.2);
   user-select: none;
   transition: transform 0.08s ease;
 }
@@ -1011,7 +1184,7 @@ a {
 }
 
 .data-table tr.today-row {
-  background: rgba(202, 162, 70, 0.14);
+  background: rgba(202, 160, 67, 0.14);
   font-weight: 700;
 }
 

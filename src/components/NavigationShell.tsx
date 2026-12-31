@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowLeft,
   BookOpen,
   Bookmark,
   Calendar,
@@ -15,6 +16,7 @@ import {
   Play,
   Settings,
   Shield,
+  ShieldCheck,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -40,6 +42,8 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     activeTab,
     setActiveTab,
     toolView,
+    canGoBack,
+    navigateBack,
     openTool,
     openQuran,
     drawerOpen,
@@ -86,6 +90,13 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     active?: boolean;
     onClick: () => void;
   }> = [
+    {
+      labelEn: 'Manzil — 7 Divisions',
+      labelUr: 'منزل (۷ منازل)',
+      icon: <ShieldCheck size={17} />,
+      active: activeTab === 'tools' && toolView === 'manzil',
+      onClick: () => openTool('manzil'),
+    },
     {
       labelEn: 'Surah Index (114)',
       labelUr: 'فہرستِ سورتیں (۱۱۴)',
@@ -252,6 +263,17 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
             >
               <Menu size={19} />
             </button>
+            {canGoBack && (
+              <button
+                id="btn-topbar-back"
+                className="icon-btn"
+                onClick={navigateBack}
+                aria-label="Go back to previous screen"
+                title="Back"
+              >
+                <ArrowLeft size={18} />
+              </button>
+            )}
             <div className="top-bar-brand-mobile mobile-only">
               <img src="/assets/icon-64.png" alt="Noor-e-Tilawat" />
               <div>

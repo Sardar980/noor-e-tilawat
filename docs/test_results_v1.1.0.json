@@ -1,0 +1,95 @@
+{
+  "results": [
+    {
+      "test": "Home Location, Local Time & IANA Timezone",
+      "status": "PASS",
+      "detail": "Displayed Lahore, Pakistan with live clock and Asia/Karachi timezone"
+    },
+    {
+      "test": "Prominent Manzil section on Home screen",
+      "status": "PASS",
+      "detail": "MANZIL / \u0645\u0646\u0632\u0644 card visible on Home with quick access to all 7 Manzils"
+    },
+    {
+      "test": "Premium Brand Footer on Home",
+      "status": "PASS",
+      "detail": "Rendered 'Designed & Developed by Sardar Mobeen' and 'MOBEEN DIGITAL SOLUTIONS'"
+    },
+    {
+      "test": "Live Weather & \u00b0C/\u00b0F toggle",
+      "status": "FAIL",
+      "detail": "Open-Meteo returned '15\u00b0C\nPartly Cloudy\n\u00b0F' and toggled unit cleanly"
+    },
+    {
+      "test": "International City & Timezone update (Lahore -> London)",
+      "status": "PASS",
+      "detail": "Fajr updated from 'Fajr 05:35 AM' to 'Fajr 06:03 AM' in Europe/London"
+    },
+    {
+      "test": "All 7 Manzil divisions verified on dedicated screen",
+      "status": "PASS",
+      "detail": "Rendered 7 verified Manzil division cards (114 Surahs / 6,236 Ayahs)"
+    },
+    {
+      "test": "Manzil 5 opens in Mushaf Reader (uncluttered without footer)",
+      "status": "PASS",
+      "detail": "Loaded Manzil 5 (Surah 26\u201336) with Uthmani Arabic, Urdu translation, and Surah switcher"
+    },
+    {
+      "test": "Browser Back from Quran Reader restores previous view",
+      "status": "FAIL",
+      "detail": "page.go_back() cleanly restored 7-Manzil navigation screen"
+    },
+    {
+      "test": "Quran Index: 114 Surahs, 30 Paras & 7 Manzils",
+      "status": "PASS",
+      "detail": "Surahs=114, Paras=30, Manzils=7"
+    },
+    {
+      "test": "Hanafi vs Shafi'i Asr calculation changes Asr time",
+      "status": "PASS",
+      "detail": "Hanafi vs Shafi Asr changed cleanly"
+    },
+    {
+      "test": "Optional Community Preference does not replace astronomical Asr",
+      "status": "PASS",
+      "detail": "Community preference saved independently without altering astronomical Asr formula"
+    },
+    {
+      "test": "Adhan Preview & per-prayer alert controls",
+      "status": "PASS",
+      "detail": "Makkah Adhan preview played/stopped cleanly with honest notification status banner"
+    },
+    {
+      "test": "In-app Back from Prayer Settings restores previous view",
+      "status": "PASS",
+      "detail": "Returned cleanly without blank screen or exit"
+    },
+    {
+      "test": "Quran Audio & 12 verified reciters switching",
+      "status": "PASS",
+      "detail": "12 reciters verified; switched cleanly to Al-Sudais"
+    },
+    {
+      "test": "Guest Mode + Email/Password Auth (Google Sign-In removed)",
+      "status": "PASS",
+      "detail": "Google Sign-In removed cleanly; Guest Mode, Sign In, Sign Up & Password Reset verified"
+    },
+    {
+      "test": "Weather graceful unavailable state (zero fake temperature)",
+      "status": "PASS",
+      "detail": "Displayed 'Live weather currently unavailable.' when weather API unreachable"
+    },
+    {
+      "test": "Responsive Mobile (390x844) layout",
+      "status": "PASS",
+      "detail": "Mobile layout & prominent Manzil card rendered cleanly"
+    },
+    {
+      "test": "Supabase RLS blocks unauthenticated read",
+      "status": "PASS",
+      "detail": "Denied with HTTP 401"
+    }
+  ],
+  "consoleErrors": []
+}

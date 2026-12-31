@@ -31,6 +31,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   audioTranslationReciterId: null,
   calculationMethod: 'Karachi',
   asrMethod: 'Hanafi',
+  communityPreference: 'none',
+  temperatureUnit: 'C',
   hijriOffset: 0,
   adhanId: 'makkah',
   prayerReminders: {
@@ -48,6 +50,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
     country: 'Pakistan',
     latitude: 31.5204,
     longitude: 74.3587,
+    timeZone: 'Asia/Karachi',
     mode: 'manual',
   },
   tasbeehVibration: true,

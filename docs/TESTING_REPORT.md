@@ -1,53 +1,35 @@
-# Testing & Verification Report — نورِ تلاوت | NOOR-E-TILAWAT
+# Testing & Verification Report — نورِ تلاوت | NOOR-E-TILAWAT (v1.1.0)
 
-- **Build Version:** `1.0.0` (`versionCode: 1`)
+- **Build Version:** `1.1.0` (`versionCode: 2`)
 - **Android Package ID:** `com.sardarmobeen.nooretilawat`
+- **Signing Keystore:** Preserved existing release signing identity (`android/noor-e-tilawat-release.jks`)
 - **APK File:** `android/app/build/outputs/apk/release/app-release.apk`
-- **APK Size:** `101,352,521 bytes` (`96.66 MB`)
-- **APK SHA-256:** `c8cbe4767c230167f5e530593715ec2ed6cc53ab39280c8385c1664920cbd939`
+- **APK Size:** `101,369,749 bytes` (`96.67 MB`)
+- **APK SHA-256:** `45abd20d192d9c26ece8e88b0904420a4a4203b96ce63b3be5b25b83a1ea0029`
 - **APK Signature Verification (`apksigner`):** Verified (`v1 JAR: true`, `v2 APK Signature Scheme: true`, 1 signer)
-- **Android SDK Compatibility:** `minSdkVersion: 23`, `compileSdkVersion: 35`, `targetSdkVersion: 35` (supports Android 12 API 31 through Android 16 API 36)
-- **Test Environment:** Automated Playwright Chromium (Desktop `1366×900` + Mobile `390×844`), Vite Production Preview (`tsc -b && vite build`), Capacitor 7 + Gradle 8.7.2 Release Build, Supabase REST & RLS verification, Vercel Production HTTP verification.
+- **Android SDK Compatibility:** `minSdkVersion: 23`, `compileSdkVersion: 35`, `targetSdkVersion: 35` (Android 12–16 supported)
 
 ---
 
-## Automated & Build Verification Matrix
+## v1.1.0 Verification Matrix (`PASS` / `FAIL` / `NOT TESTED`)
 
-| # | Acceptance Criterion | Status | Verification Details |
+| # | Feature / Requirement | Status | Verification Evidence |
 | :-: | :--- | :-: | :--- |
-| 1 | All 114 Surahs accessible | **PASS** | Verified 114 Surah cards rendered from offline `quran-meta.json` & `quran-uthmani.json` (6,236 Ayahs verified). |
-| 2 | All 30 Paras / Juz accessible | **PASS** | Verified all 30 Para/Juz cards with exact start/end Surah:Ayah & page ranges. |
-| 3 | Quran navigation & Surah search | **PASS** | Searching "Yaseen" surfaced Surah 36; Surah, Para, Page (1–604), Ayah jump, and Prev/Next navigation verified. |
-| 4 | Resume Reading after close/reopen | **PASS** | Saved Surah 36 Ayah 2, reloaded browser completely, verified Home Resume Card restored `36. Yaseen — Last read at Ayah 2`. |
-| 5 | Arabic Uthmani & Urdu RTL display | **PASS** | Verified Uthmani Arabic (`Amiri Quran` / `Scheherazade New`) and Nastaleeq Urdu (`Noto Nastaliq Urdu` OFL) RTL rendering in screenshots. |
-| 6 | Translation visibility toggle | **PASS** | Toggled `Arabic + Translation` → `Arabic Only` (confirmed `.ayah-translation-text` hidden) → restored cleanly. |
-| 7 | Offline Urdu Tafseer | **PASS** | Opened Tafsir Ibn Kathir (Urdu) on Surah 36:1 from bundled 45-Surah offline core; visual Nastaleeq screenshot verified. |
-| 8 | Reciter selection changes audio source | **PASS** | All 12 verified reciters rendered; switching from Mishary Alafasy to Pakistani Qari Syed Sadaqat Ali updated active player & source. |
-| 9 | Audio play & pause | **PASS** | Played bundled offline Alafasy Surah Al-Fatihah MP3 (`0:51`) and verified active playback state & persistent mini-player. |
-| 10 | Adhan audio works when configured | **PASS** | Triggered user-initiated preview of bundled Masjid al-Haram Makkah Adhan; played and stopped cleanly; auto-play disabled by default. |
-| 11 | Prayer time calculations valid | **PASS** | Computed exact Lahore PKT times (Fajr 05:35 AM, Sunrise 07:02 AM, Dhuhr 12:06 PM, Asr 03:32 PM, Maghrib 05:09 PM, Isha 06:36 PM) + live countdown. |
-| 12 | Qibla bearing, distance & sensor honesty | **PASS** | Computed exact Lahore Qibla bearing `260.4°` & distance `3,598 km` to Holy Kaaba; never fabricated magnetometer readings without hardware permission. |
-| 13 | Hijri Calendar & moon-sighting offset | **PASS** | Rendered `22 Rajab 1448 AH`; clicking `+1d` updated cleanly to `23 Rajab 1448 AH` across calendar grid & header. |
-| 14 | Tasbeeh counter works & persists | **PASS** | Incremented counter 3 times, reloaded browser completely, confirmed count `3` persisted. |
-| 15 | Bookmarks persist | **PASS** | Bookmarked `Yaseen 36:2`, reloaded browser, verified bookmark remained in Bookmarks & History view. |
-| 16 | Asma-ul-Husna (99 Names) & Special Surahs | **PASS** | Verified all 99 Names rendered with Arabic, Urdu & English meanings; all 14 Special Selections linked to verified verse ranges. |
-| 17 | Guest Mode & Optional Account UI | **PASS** | Verified full app works in Guest Mode with zero registration; Email/Password Sign Up, Sign In, Password Reset, and Google Sign-In UI verified. |
-| 18 | Supabase Database RLS Security | **PASS** | Unauthenticated `anon` REST query to `nt_user_state` properly rejected (`HTTP 401`); Supabase Security Advisor returned 0 warnings on `nt_*` tables. |
-| 19 | Responsive Mobile & Zero Console Errors | **PASS** | Verified `390×844` mobile layout & 5-tab bottom navigation; `0` uncaught page/console errors across entire E2E run. |
-| 20 | Production Web Build (`tsc -b && vite build`) | **PASS** | Succeeded with zero TypeScript or bundler errors. |
-| 21 | Signed Android Release APK (`assembleRelease`) | **PASS** | Built `app-release.apk` (`96.66 MB`), verified v1+v2 signature via `apksigner` and package badging via `aapt2`. |
-| 22 | Vercel Production Deployment | **PASS** | Deployed to Vercel production and verified HTTP 200 live response. |
-| 23 | Physical Android Device / Emulator Install | **NOT TESTED** | No physical Android handset or KVM-enabled Android emulator is attached to this cloud Linux sandbox; APK installation & manifest compatibility were verified statically via `aapt2` and `apksigner`. |
-| 24 | Live Magnetometer Hardware & Android Lock-Screen Background Audio | **NOT TESTED** | Requires physical Android 12–16 handset with magnetometer sensor and system lock-screen media controls. MediaSession API & Android permissions are implemented and ready for on-device testing. |
-| 25 | Live Google OAuth End-to-End Sign-In Flow | **NOT TESTED** | Google Sign-In button invokes `supabase.auth.signInWithOAuth({ provider: 'google' })`; requires configuring Google OAuth Client ID/Secret & redirect URLs in the Supabase Auth dashboard for production domains. |
-
----
-
-## Honest Notes & Configuration Remaining for Production Owners
-1. **Google OAuth Provider:** Email/password authentication and RLS-protected cloud sync are live on Supabase (`ecuzkxkprmjhkesczccp`). To activate the "Continue with Google" button in production, enable the Google provider in the Supabase Dashboard (`Authentication → Providers → Google`) and add your Vercel production URL to `Redirect URLs`.
-2. **APK Size Breakdown (96.66 MB — Zero Fake Assets):**
-   - Complete Uthmani Quran + 4 complete translations + 45-Surah Urdu Tafsir Ibn Kathir + 4 SIL OFL fonts + branding/icons/splash screens
-   - 4 verified offline Adhan MP3 recordings (`15.2 MB`)
-   - 11 verified offline Daily Surah MP3 recitations by Mishary Rashid Alafasy (`56.4 MB`)
-   - Capacitor 7 + AndroidX native runtime & resources
-   - Users can selectively download additional Surahs from any of the 12 verified reciters in the Download Manager.
+| 1 | Prominent MANZIL / منزل on Home + Dedicated Screen | **PASS** | Verified prominent 3D Manzil card on Home + dedicated 7-Manzil navigation screen + Quran Manzil tab. |
+| 2 | All 7 Verified Manzil Divisions | **PASS** | Cross-verified against bundled `quran-uthmani.json` (`114 Surahs`, `6,236 Ayahs`, Manzils 1–7); opened Manzil 5 (Surahs 26–36) cleanly in reader. |
+| 3 | 114 Surahs & 30 Paras | **PASS** | Verified 114 Surah cards, 30 Para cards, 604 Pages, Uthmani Arabic, 3 Urdu translations + English, and Urdu Tafseer. |
+| 4 | Upgraded Islamic 3D Glassmorphic Design & Themes | **PASS** | Visually confirmed subtle 8-pointed star geometric pattern, emerald/dark-teal/gold/cream Day & Night palettes, calm uncluttered Mushaf canvas. |
+| 5 | Premium Brand Footer | **PASS** | Verified `"Designed & Developed by Sardar Mobeen"` and `"MOBEEN DIGITAL SOLUTIONS"` with 3D gold treatment on Home, Audio, Tools Hub, and Settings (absent from Quran Mushaf reading canvas). |
+| 6 | Adhan Home Section, Preview & Per-Prayer Alerts | **PASS** | Verified 5 daily prayer times + Adhan preview on Home and in Adhan Settings; per-prayer toggles, mute/volume controls, and honest notification status disclosure. |
+| 7 | Quran Audio & Multiple Verified Reciters | **PASS** | Verified Home Audio spotlight + Audio page with 12 verified reciters (Makkah, Madinah, Pakistan, Kuwait, Egypt), Surah/Ayah playback, and reciter switching cleanly separated from Adhan audio. |
+| 8 | Hanafi vs. Shafi’i Asr Calculation | **PASS** | Explained 2× vs. 1× shadow rules clearly; verified toggling Hanafi ↔ Shafi’i updates Asr time astronomically. |
+| 9 | Optional Community Preference (`Sunni`, `Deobandi`, `Sunni Barelvi`) | **PASS** | Verified selector saves independently with clear informational disclaimer and does NOT alter astronomical prayer calculation formulas. |
+| 10 | Automatic Location, International Cities, Local Time & IANA Timezones | **PASS** | Verified live ticking local clock, day/date, IANA timezone (`Asia/Karachi` → `Europe/London`), and live prayer-time recalculation across 29 international cities; GPS + Nominatim reverse-geocode integrated. |
+| 11 | Live Weather (`°C` / `°F`) & Graceful Unavailable State | **PASS** | Verified live Open-Meteo weather (`15°C Partly Cloudy` → toggled to `60°F`) AND aborted-network test confirming `"Live weather currently unavailable."` with zero fabricated numbers. |
+| 12 | Browser Back & In-App Back Navigation | **PASS** | Verified `page.go_back()` cleanly restored `Manzil 5 Reader → 7-Manzil Screen → Home`, and in-app Back from Prayer Settings restored previous view with zero loops or blank screens. |
+| 13 | Guest Mode & Email/Password Auth (Google Sign-In Removed) | **PASS** | Verified Google Sign-In completely removed; Guest Mode, Email/Password Sign In/Sign Up/Password Reset, and Supabase RLS (`HTTP 401` on anon) verified. |
+| 14 | Responsive Desktop & Mobile Layouts | **PASS** | Verified `1366×900` desktop & `390×844` mobile screenshots with `0` uncaught console/page errors. |
+| 15 | Production Web Build (`tsc -b && vite build`) | **PASS** | Succeeded with zero TypeScript or Vite bundling errors. |
+| 16 | Signed Android Release APK (`v1.1.0`, `versionCode 2`) | **PASS** | Built `96.67 MB` APK preserving existing keystore; verified v1+v2 signature via `apksigner` and badging via `aapt2`. |
+| 17 | Vercel Production Deployment (`https://noor-e-tilawat.vercel.app`) | **PASS** | Deployed updated `v1.1.0` bundle and verified HTTP `200 OK` on live production URL. |
+| 18 | Physical Android Handset Back Gesture, GPS Hardware & Background Adhan Notifications | **NOT TESTED** | No physical Android 12–16 device or KVM emulator is attached to this Linux sandbox; `@capacitor/app` backButton listener, `@capacitor/local-notifications` scheduling, and geolocation handlers are implemented and compiled into the signed APK for on-device verification. |
