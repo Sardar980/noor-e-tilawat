@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12+ (API 31–35+) Native Cold-Launch Splash Screen -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_emerald</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_android12</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_emerald</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_android12</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding_android12</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_emerald</item>
+        <item name="android:statusBarColor">@color/splash_emerald</item>
+        <item name="android:navigationBarColor">@color/splash_emerald</item>
+    </style>
+
+</resources>

@@ -9,21 +9,24 @@ const config: CapacitorConfig = {
     cleartext: false,
   },
   android: {
-    backgroundColor: '#052C20',
+    backgroundColor: '#04241D',
     allowMixedContent: false,
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1800,
+      launchShowDuration: 1900,
       launchAutoHide: true,
-      backgroundColor: '#052C20',
+      launchFadeOutDuration: 350,
+      backgroundColor: '#04241D',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
+      splashFullScreen: true,
+      splashImmersive: true,
       showSpinner: false,
     },
     StatusBar: {
       style: 'DARK',
-      backgroundColor: '#063729',
+      backgroundColor: '#04241D',
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_noor',

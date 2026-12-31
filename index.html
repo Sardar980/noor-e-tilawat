@@ -3,16 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#063729" />
+    <meta name="theme-color" content="#04241D" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Noor-e-Tilawat" />
     <meta
       name="description"
-      content="نورِ تلاوت | NOOR-E-TILAWAT — Complete Holy Quran with Uthmani script, authentic Urdu translations & Tafseer, verified Qari audio recitations, Adhan & Prayer Times, Qibla Compass, Hijri Calendar, Tasbeeh, Asma-ul-Husna, Duas & Cloud Sync."
+      content="نورِ تلاوت | NOOR-E-TILAWAT — Complete Holy Quran with 15-Line Madinah Mushaf, authentic Urdu translations & Tafseer, Rooh-e-Quran Qari recitations, Adhan & Prayer Times, Qibla Compass, Hijri Calendar, Tasbeeh & Daily Worship."
     />
+    <meta property="og:title" content="نورِ تلاوت | NOOR-E-TILAWAT" />
+    <meta property="og:description" content="قرآن، تلاوت، اذان اور روحانی رہنمائی — Complete Holy Quran, 15-Line Madinah Mushaf, Rooh-e-Quran Reciters, Prayer Times & Worship App" />
+    <meta property="og:image" content="/assets/icon-512.png" />
     <title>نورِ تلاوت | NOOR-E-TILAWAT — Quran, Tilawat, Adhan & Spiritual Guide</title>
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=121" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png?v=121" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-64.png?v=121" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png?v=121" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png?v=121" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,9 +27,36 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html, body { background-color: #04241D; }
+      #initial-brand-loader {
+        position: fixed; inset: 0; z-index: 9999;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        background: radial-gradient(circle at 50% 38%, #093d31 0%, #04241d 60%, #021611 100%);
+        color: #f3d782; text-align: center; padding: 24px;
+      }
+      #initial-brand-loader img {
+        width: 118px; height: 118px; border-radius: 26px;
+        border: 2px solid rgba(226, 194, 115, 0.58);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      }
+      #initial-brand-loader .ld-en {
+        font-family: Georgia, serif; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.16em;
+      }
+      #initial-brand-loader .ld-credit {
+        font-family: system-ui, sans-serif; font-size: 0.68rem; letter-spacing: 0.2em; color: rgba(247, 236, 206, 0.78);
+        margin-top: 8px;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="initial-brand-loader" aria-label="Loading Noor-e-Tilawat">
+        <img src="/assets/icon-192.png" alt="Noor-e-Tilawat" />
+        <div class="ld-en">NOOR-E-TILAWAT</div>
+        <div class="ld-credit">MOBEEN DIGITAL SOLUTIONS</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

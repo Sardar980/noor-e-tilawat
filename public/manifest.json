@@ -1,24 +1,30 @@
 {
   "name": "نورِ تلاوت | NOOR-E-TILAWAT",
   "short_name": "Noor-e-Tilawat",
-  "description": "قرآن، تلاوت، اذان اور روحانی رہنمائی — Complete Holy Quran, Audio Recitations, Prayer Times, Qibla, Hijri Calendar & Daily Worship",
+  "description": "قرآن، تلاوت، اذان اور روحانی رہنمائی — Complete Holy Quran, 15-Line Madinah Mushaf, Rooh-e-Quran Recitations, Prayer Times, Qibla, Hijri Calendar & Daily Worship",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#052C20",
-  "theme_color": "#063729",
+  "background_color": "#04241D",
+  "theme_color": "#04241D",
   "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
