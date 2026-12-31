@@ -1,0 +1,13 @@
+{
+  "rewrites": [
+    { "source": "/((?!assets|audio|data|fonts|favicon\\.ico|manifest\\.json).*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(fonts|data|audio|assets)/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}

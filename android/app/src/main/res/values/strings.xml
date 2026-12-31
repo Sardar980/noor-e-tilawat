@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Noor-e-Tilawat</string>
+    <string name="title_activity_main">Noor-e-Tilawat</string>
+    <string name="package_name">com.sardarmobeen.nooretilawat</string>
+    <string name="custom_url_scheme">com.sardarmobeen.nooretilawat</string>
+</resources>

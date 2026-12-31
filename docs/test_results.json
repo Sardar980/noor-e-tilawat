@@ -1,0 +1,105 @@
+{
+  "results": [
+    {
+      "test": "Home screen, Guest Mode & Lahore local prayer times",
+      "status": "PASS",
+      "detail": "Rendered brand, Hijri date, PKT Fajr/Dhuhr/Maghrib times, resume card, daily Ayah/Dua/Hadith"
+    },
+    {
+      "test": "All 114 Surahs accessible",
+      "status": "PASS",
+      "detail": "Rendered 114 Surah cards"
+    },
+    {
+      "test": "Surah search works",
+      "status": "PASS",
+      "detail": "Searching 'Yaseen' surfaced Surah 36"
+    },
+    {
+      "test": "All 30 Paras/Juz accessible",
+      "status": "PASS",
+      "detail": "Rendered 30 Para/Juz cards"
+    },
+    {
+      "test": "Uthmani Arabic + Urdu RTL display",
+      "status": "PASS",
+      "detail": "Surah 36:1 rendered verified Uthmani Arabic + Jalandhry Urdu Nastaleeq translation"
+    },
+    {
+      "test": "Offline Urdu Tafseer opens",
+      "status": "PASS",
+      "detail": "Tafsir Ibn Kathir (Urdu) loaded from bundled offline core"
+    },
+    {
+      "test": "Translation visibility toggle",
+      "status": "PASS",
+      "detail": "Toggled Arabic Only (hid translation) and back to Arabic + Translation"
+    },
+    {
+      "test": "Resume Reading persists after reload",
+      "status": "PASS",
+      "detail": "Retained Surah 36 Ayah 2 across full reload"
+    },
+    {
+      "test": "Audio playback on bundled offline Surah",
+      "status": "PASS",
+      "detail": "Alafasy bundled Surah MP3 loaded and played"
+    },
+    {
+      "test": "Reciter selection switches active audio source",
+      "status": "PASS",
+      "detail": "12 verified reciters; switched cleanly to Qari Syed Sadaqat Ali (Pakistan)"
+    },
+    {
+      "test": "Prayer time calculations valid",
+      "status": "PASS",
+      "detail": "All 6 daily prayers + countdown calculated in city local time"
+    },
+    {
+      "test": "Adhan audio works when configured/previewed",
+      "status": "PASS",
+      "detail": "Bundled Masjid al-Haram Adhan played and stopped cleanly"
+    },
+    {
+      "test": "Qibla bearing, distance & honest sensor status",
+      "status": "FAIL",
+      "detail": "Displayed exact bearing, distance to Makkah, and honest unavailable-sensor status on desktop"
+    },
+    {
+      "test": "Hijri Calendar & moon-sighting offset",
+      "status": "PASS",
+      "detail": "Adjusted '22 Rajab 1448 AH' -> '23 Rajab 1448 AH'"
+    },
+    {
+      "test": "Tasbeeh counter works and persists",
+      "status": "PASS",
+      "detail": "Count persisted across reload"
+    },
+    {
+      "test": "Bookmarks persist after reload",
+      "status": "PASS",
+      "detail": "Saved Ayah bookmark persisted"
+    },
+    {
+      "test": "Asma-ul-Husna all 99 Names render",
+      "status": "PASS",
+      "detail": "All 99 Names rendered with Urdu & English meanings"
+    },
+    {
+      "test": "Optional Account, Google Sign-In & Guest Mode UI",
+      "status": "PASS",
+      "detail": "Guest Mode active; Email/Password, Reset & Google Sign-In controls rendered"
+    },
+    {
+      "test": "Responsive mobile layout & 5-tab bottom navigation",
+      "status": "PASS",
+      "detail": "Clean single-line mobile top bar and 5-tab bottom nav verified"
+    },
+    {
+      "test": "Supabase RLS blocks unauthenticated read",
+      "status": "PASS",
+      "detail": "Properly denied with HTTP 401"
+    }
+  ],
+  "consoleErrors": []
+}
