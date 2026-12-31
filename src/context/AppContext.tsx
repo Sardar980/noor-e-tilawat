@@ -39,17 +39,18 @@ import type {
   RamadanTrackerState,
   ReadingGoalState,
   ReadingHistoryItem,
+  ReciterCategory,
   SyncStatus,
   TasbeehCounter,
   ToolView,
 } from '../types';
 
-export type QuranViewMode = 'surahs' | 'juzs' | 'manzil' | 'pages' | 'special' | 'reader';
+export type QuranViewMode = 'mushaf' | 'surahs' | 'juzs' | 'manzil' | 'pages' | 'special' | 'reader';
 
 export interface QuranNavTarget {
   surah: number;
   ayah?: number;
-  mode?: 'surah' | 'juz' | 'manzil' | 'page' | 'special';
+  mode?: 'mushaf' | 'surah' | 'juz' | 'manzil' | 'page' | 'special';
   juz?: number;
   manzil?: number;
   page?: number;
@@ -73,6 +74,9 @@ interface AppContextValue {
   setToolView: (view: ToolView) => void;
   quranViewMode: QuranViewMode;
   setQuranViewMode: (view: QuranViewMode) => void;
+  roohCategory: ReciterCategory | 'all' | 'favorites';
+  setRoohCategory: (cat: ReciterCategory | 'all' | 'favorites') => void;
+  openRoohCategory: (cat: ReciterCategory | 'all' | 'favorites') => void;
   canGoBack: boolean;
   navigateBack: () => void;
   drawerOpen: boolean;
@@ -124,11 +128,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [activeTab, setActiveTabState] = useState<AppTab>('home');
   const [toolView, setToolViewState] = useState<ToolView>('hub');
-  const [quranViewMode, setQuranViewModeState] = useState<QuranViewMode>('surahs');
+  const [quranViewMode, setQuranViewModeState] = useState<QuranViewMode>('mushaf');
+  const [roohCategory, setRoohCategory] = useState<ReciterCategory | 'all' | 'favorites'>('makkah');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Navigation history stack synced with Browser History & Android Hardware Back
-  const navStackRef = useRef<NavSnapshot[]>([{ tab: 'home', toolView: 'hub', quranViewMode: 'surahs' }]);
+  const navStackRef = useRef<NavSnapshot[]>([{ tab: 'home', toolView: 'hub', quranViewMode: 'mushaf' }]);
   const [stackDepth, setStackDepth] = useState(1);
   const lastExitPressRef = useRef<number>(0);
 
@@ -188,6 +193,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveTabState(next.tab);
     setToolViewState(next.toolView);
     setQuranViewModeState(next.quranViewMode);
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
     try {
       window.history.pushState({ ntNav: next, depth: updated.length }, '');
     } catch {
@@ -588,25 +596,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const openQuran = useCallback(
     (target: QuranNavTarget) => {
-      const targetView: QuranViewMode = target.openInReader
-        ? 'reader'
-        : target.mode === 'juz'
-        ? 'juzs'
-        : target.mode === 'manzil'
-        ? 'manzil'
-        : target.mode === 'page'
-        ? 'reader'
-        : target.mode === 'special' && target.specialId
-        ? 'reader'
-        : target.ayah
-        ? 'reader'
-        : 'surahs';
+      const targetView: QuranViewMode =
+        target.mode === 'mushaf' || target.mode === 'page'
+          ? 'mushaf'
+          : target.openInReader
+          ? 'reader'
+          : target.mode === 'juz'
+          ? 'juzs'
+          : target.mode === 'manzil'
+          ? 'manzil'
+          : target.mode === 'special' && target.specialId
+          ? 'reader'
+          : target.ayah
+          ? 'reader'
+          : 'surahs';
 
       setQuranTarget({ ...target, nonce: Date.now() });
       const cur = navStackRef.current[navStackRef.current.length - 1] || {
         tab: 'home' as AppTab,
         toolView: 'hub' as ToolView,
-        quranViewMode: 'surahs' as QuranViewMode,
+        quranViewMode: 'mushaf' as QuranViewMode,
       };
       pushNavState({ tab: 'quran', toolView: cur.toolView, quranViewMode: targetView });
       setDrawerOpen(false);
@@ -619,12 +628,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const cur = navStackRef.current[navStackRef.current.length - 1] || {
         tab: 'home' as AppTab,
         toolView: 'hub' as ToolView,
-        quranViewMode: 'surahs' as QuranViewMode,
+        quranViewMode: 'mushaf' as QuranViewMode,
       };
       pushNavState({ tab: 'tools', toolView: view, quranViewMode: cur.quranViewMode });
       setDrawerOpen(false);
     },
     [pushNavState]
+  );
+
+  const openRoohCategory = useCallback(
+    (cat: ReciterCategory | 'all' | 'favorites') => {
+      setRoohCategory(cat);
+      openTool('rooh');
+    },
+    [openTool]
   );
 
   const markReadPosition = useCallback(
@@ -674,14 +691,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleBookmark = useCallback(
     (item: Omit<BookmarkItem, 'id' | 'createdAt'>): boolean => {
-      let added = false;
+      const exists = stateRef.current.bookmarks.some(
+        (b) => b.kind === item.kind && b.refId === item.refId
+      );
+      const added = !exists;
       setBookmarks((prev) => {
         const existingIdx = prev.findIndex((b) => b.kind === item.kind && b.refId === item.refId);
         if (existingIdx >= 0) {
-          added = false;
           return prev.filter((_, idx) => idx !== existingIdx);
         }
-        added = true;
         return [
           {
             ...item,
@@ -826,6 +844,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setToolView,
       quranViewMode,
       setQuranViewMode,
+      roohCategory,
+      setRoohCategory,
+      openRoohCategory,
       canGoBack: stackDepth > 1 || activeTab !== 'home',
       navigateBack,
       drawerOpen,
@@ -876,6 +897,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setToolView,
       quranViewMode,
       setQuranViewMode,
+      roohCategory,
+      openRoohCategory,
       stackDepth,
       navigateBack,
       drawerOpen,

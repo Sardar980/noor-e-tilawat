@@ -27,7 +27,7 @@ import { useApp } from '../context/AppContext';
 import { useAudio } from '../context/AudioContext';
 import { AUTHENTIC_DUAS, AUTHENTIC_HADITHS, CITY_PRESETS } from '../data/islamicContent';
 import { SEVEN_MANZILS } from '../data/manzils';
-import { getReciterById, VERIFIED_ADHANS, VERIFIED_RECITERS } from '../data/reciters';
+import { getReciterById, getRecitersByCategory, VERIFIED_ADHANS, VERIFIED_RECITERS } from '../data/reciters';
 import {
   calculatePrayerSchedule,
   formatCountdown,
@@ -62,6 +62,7 @@ export function HomePage() {
     bookmarks,
     openQuran,
     openTool,
+    openRoohCategory,
     setActiveTab,
     weather,
     locating,
@@ -485,17 +486,26 @@ export function HomePage() {
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
-              id="btn-resume-reading"
-              className="btn btn-primary"
-              style={{ flex: 1 }}
-              onClick={() => openQuran({ surah: lastRead.surah, ayah: lastRead.ayah, mode: 'surah', openInReader: true })}
+              id="btn-home-full-mushaf"
+              className="btn btn-gold"
+              style={{ flex: '1 1 160px' }}
+              onClick={() => openQuran({ surah: lastRead.surah || 1, page: lastRead.page || 1, mode: 'mushaf' })}
             >
               <BookOpen size={16} />
+              <span>{isUr ? '۱۵ سطری مکمل مصحف' : 'Full Mushaf Reader'}</span>
+            </button>
+            <button
+              id="btn-resume-reading"
+              className="btn btn-primary"
+              style={{ flex: '1 1 140px' }}
+              onClick={() => openQuran({ surah: lastRead.surah, ayah: lastRead.ayah, mode: 'surah', openInReader: true })}
+            >
+              <FileText size={15} />
               <span>{isUr ? 'تلاوت جاری رکھیں' : 'Resume Reading'}</span>
             </button>
             <button className="btn" onClick={() => (resumeState ? resumeLastAudio() : playSurah(lastRead.surah))}>
               <Play size={15} />
-              <span>{isUr ? 'آڈیو سنیں' : 'Resume Audio'}</span>
+              <span>{isUr ? 'آڈیو سنیں' : 'Audio'}</span>
             </button>
           </div>
         </div>
@@ -594,16 +604,16 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 7. QURAN AUDIO & VERIFIED RECITERS SPOTLIGHT SECTION */}
-      <section className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 11-15. ROOH-E-QURAN, HEART-TOUCHING RECITATIONS, MAKKAH, MADINAH & PAKISTANI QARIS */}
+      <section id="home-reciters-showcase" className="card-gold" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <div>
             <h2 className="section-title">
               <Headphones size={17} style={{ display: 'inline', verticalAlign: '-3px', marginInlineEnd: 6, color: 'var(--emerald-700)' }} />
-              {isUr ? 'آڈیو قرآن اور مستند قراء' : 'Quran Audio & Verified Reciters'}
+              {isUr ? 'روحِ قرآن • آڈیو تلاوت اور مستند قراء' : 'Rooh-e-Quran — Heart-Touching Recitations & Qaris'}
             </h2>
             <p className="section-subtitle">
-              Active Qari: <strong>{activeReciter.name}</strong> ({activeReciter.origin} • {activeReciter.style})
+              Active Qari: <strong>{activeReciter.name}</strong> ({activeReciter.affiliationEn})
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -619,6 +629,55 @@ export function HomePage() {
               All {VERIFIED_RECITERS.length} Reciters <ArrowRight size={14} />
             </button>
           </div>
+        </div>
+
+        {/* 4 Dedicated Category Cards: Heart-Touching (Ajmal), Makkah, Madinah, Pakistani Qaris */}
+        <div className="grid-4">
+          <button
+            id="btn-home-ajmal"
+            className="reciter-category-card featured"
+            onClick={() => openTool('ajmal')}
+          >
+            <span className="font-arabic" style={{ fontSize: '1.08rem', color: 'var(--gold-400)' }}>أَجْمَلُ التِّلَاوَاتِ</span>
+            <strong style={{ fontSize: '0.92rem' }}>{isUr ? 'دلکش منتخب تلاوتیں' : 'Heart Touching Recitations'}</strong>
+            <span style={{ fontSize: '0.74rem', opacity: 0.84 }}>Ar-Rahman, Yaseen, Mulk, Kahf</span>
+          </button>
+
+          <button
+            id="btn-home-makkah-reciters"
+            className="reciter-category-card"
+            onClick={() => openRoohCategory('makkah')}
+          >
+            <span className="font-arabic" style={{ fontSize: '1.05rem', color: 'var(--emerald-700)' }}>مَكَّةَ الْمُكَرَّمَةِ</span>
+            <strong style={{ fontSize: '0.92rem' }}>{isUr ? 'قراء مکہ مکرمہ' : 'Makkah Reciters'}</strong>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              {getRecitersByCategory('makkah').length} Haram Imams (Sudais, Dosari, Maher)
+            </span>
+          </button>
+
+          <button
+            id="btn-home-madinah-reciters"
+            className="reciter-category-card"
+            onClick={() => openRoohCategory('madinah')}
+          >
+            <span className="font-arabic" style={{ fontSize: '1.05rem', color: 'var(--emerald-700)' }}>الْمَدِينَةِ الْمُنَوَّرَةِ</span>
+            <strong style={{ fontSize: '0.92rem' }}>{isUr ? 'قراء مدینہ منورہ' : 'Madinah Reciters'}</strong>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              {getRecitersByCategory('madinah').length} Nabawi Imams (Hudhaify, Budair)
+            </span>
+          </button>
+
+          <button
+            id="btn-home-pakistani-qaris"
+            className="reciter-category-card"
+            onClick={() => openRoohCategory('pakistan')}
+          >
+            <span className="font-arabic" style={{ fontSize: '1.05rem', color: 'var(--emerald-700)' }}>قُرَّاءُ بَاكِسْتَانَ</span>
+            <strong style={{ fontSize: '0.92rem' }}>{isUr ? 'پاکستانی قراء کرام' : 'Pakistani Qaris'}</strong>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              Qari Syed Sadaqat Ali, Shakir Qasmi & Urdu
+            </span>
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

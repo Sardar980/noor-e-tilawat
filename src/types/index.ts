@@ -3,6 +3,8 @@ export type AppTab = 'home' | 'quran' | 'audio' | 'tools' | 'settings';
 export type ToolView =
   | 'hub'
   | 'manzil'
+  | 'rooh'
+  | 'ajmal'
   | 'prayer'
   | 'qibla'
   | 'calendar'
@@ -22,8 +24,10 @@ export type ToolView =
 export type UiLanguage = 'en' | 'ur';
 export type ThemeMode = 'day' | 'night';
 export type ReadingMode = 'arabic-urdu' | 'arabic-only' | 'translation-only';
+export type MushafDisplayMode = 'arabic-only' | 'arabic-urdu' | 'arabic-urdu-tafsir';
 export type TranslationEdition = 'ur.jalandhry' | 'ur.junagarhi' | 'ur.kanzuliman' | 'en.sahih';
 export type TafsirEdition = 'ur-tafseer-ibn-e-kaseer' | 'ur-tafsir-bayan-ul-quran' | 'en-tafisr-ibn-kathir';
+export type ReciterCategory = 'makkah' | 'madinah' | 'pakistan' | 'international';
 export type CalculationMethodId =
   | 'Karachi'
   | 'MuslimWorldLeague'
@@ -89,13 +93,46 @@ export interface AyahRecord {
   s: number; // 1 if sajda
 }
 
+export interface MushafSegment {
+  s: number; // surah
+  a: number; // ayah
+  t: string; // Uthmani text or end medallion
+  e?: number; // 1 if end-of-ayah marker
+}
+
+export type MushafLineEntry =
+  | { type: 'surah_header'; s: number }
+  | { type: 'bismillah'; s: number }
+  | { type: 'line'; n: number; segs: MushafSegment[] };
+
+export interface MushafPageData {
+  p: number; // 1..604
+  j: number; // juz 1..30
+  m: number; // manzil 1..7
+  r: number; // ruku
+  surahs: number[];
+  vCount: number;
+  lines: MushafLineEntry[];
+}
+
+export interface Mushaf15LineDataset {
+  edition: string;
+  totalPages: number;
+  totalAyahs: number;
+  pages: Record<string, MushafPageData>;
+}
+
 export interface Reciter {
   id: string;
   name: string;
+  nameAr: string;
   nameUr: string;
   origin: string;
   originUr: string;
-  region: 'Makkah' | 'Madinah' | 'Pakistan' | 'Kuwait' | 'Egypt';
+  affiliationEn: string;
+  affiliationUr: string;
+  category: ReciterCategory;
+  region: 'Makkah' | 'Madinah' | 'Pakistan' | 'Kuwait' | 'Egypt' | 'Saudi Arabia' | 'Yemen';
   style: string;
   mode: 'ayah-and-surah' | 'surah-only' | 'urdu-translation';
   everyAyahFolder?: string;
@@ -154,6 +191,8 @@ export interface AppPreferences {
   language: UiLanguage;
   theme: ThemeMode;
   readingMode: ReadingMode;
+  mushafDisplayMode: MushafDisplayMode;
+  mushafZoom: number; // 0.8..1.4
   translationEdition: TranslationEdition;
   tafsirEdition: TafsirEdition;
   arabicFontSize: number; // 22..44 px

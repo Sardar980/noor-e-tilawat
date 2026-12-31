@@ -9,6 +9,7 @@ import {
   Compass,
   Download,
   GraduationCap,
+  Headphones,
   Heart,
   MoonStar,
   Shield,
@@ -21,9 +22,11 @@ import { BrandFooter } from '../components/BrandFooter';
 import { useApp } from '../context/AppContext';
 import type { ToolView } from '../types';
 import { AccountSyncView, PrivacyAndSourcesView } from './AccountAndSettings';
+import { AjmalTilawatPage } from './AjmalTilawatPage';
 import { AudioPage } from './AudioPage';
 import { ManzilView } from './ManzilPage';
 import { HijriCalendarView, PrayerTimesView, QiblaCompassView } from './PrayerQiblaViews';
+import { RoohEQuranPage } from './RoohEQuranPage';
 import {
   AsmaUlHusnaView,
   BookmarksAndHistoryView,
@@ -44,6 +47,22 @@ const TOOL_ITEMS: Array<{
   descUr: string;
   icon: React.ReactNode;
 }> = [
+  {
+    view: 'rooh',
+    titleEn: 'Rooh-e-Quran — Reciters',
+    titleUr: 'روحِ قرآن (قراء کرام)',
+    descEn: 'Makkah, Madinah, Pakistani & International verified Qaris',
+    descUr: 'مکہ، مدینہ، پاکستان اور عالمی قراء کرام کی مستند تلاوتیں',
+    icon: <Headphones size={21} />,
+  },
+  {
+    view: 'ajmal',
+    titleEn: 'Ajmal-ut-Tilawat (Special)',
+    titleUr: 'اجمل التلاوات (منتخب سورتیں)',
+    descEn: 'Heart-touching Ar-Rahman, Yaseen, Mulk, Kahf, Maryam & more',
+    descUr: 'الرحمٰن، یٰس، الملک، المزمل، الواقعہ، الکہف اور مریم کی خاص تلاوتیں',
+    icon: <Sparkles size={21} />,
+  },
   {
     view: 'manzil',
     titleEn: 'Manzil — All 7 Divisions',
@@ -240,6 +259,8 @@ export function ToolsPage() {
             </h1>
           </div>
 
+          {toolView === 'rooh' && <RoohEQuranPage />}
+          {toolView === 'ajmal' && <AjmalTilawatPage />}
           {toolView === 'manzil' && <ManzilView />}
           {toolView === 'prayer' && <PrayerTimesView />}
           {toolView === 'qibla' && <QiblaCompassView />}

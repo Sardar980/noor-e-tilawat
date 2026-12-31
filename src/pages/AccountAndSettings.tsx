@@ -272,10 +272,11 @@ export function PrivacyAndSourcesView() {
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 className="section-title">Verified Quran, Translation, Tafseer, Weather &amp; Audio Sources</h2>
         <ul style={{ margin: 0, paddingLeft: 20, fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <li><strong>15-Line Madinah Mushaf Layout (604 Pages):</strong> Verified King Fahd Complex (KFGQPC) 15-line Madinah Mushaf page and line boundaries via Quran.com API v4 (`verses/by_page`), cross-verified across 604 pages, 114 Surahs, 30 Paras, 7 Manzils, and 6,236 Ayahs.</li>
           <li><strong>Holy Quran Uthmani Script &amp; 7 Manzil Divisions:</strong> Verified 114 Surahs / 6,236 Ayahs / 7 Manzils from Tanzil.net / AlQuran.cloud (`quran-uthmani`).</li>
           <li><strong>Urdu &amp; English Translations:</strong> Maulana Fateh Muhammad Jalandhry (`ur.jalandhry`), Maulana Muhammad Junagarhi (`ur.junagarhi`), Imam Ahmed Raza Khan Kanz ul Iman (`ur.kanzuliman`), and Sahih International (`en.sahih`) via AlQuran.cloud.</li>
           <li><strong>Tafseer Sources:</strong> Urdu Tafsir Ibn Kathir (`ur-tafseer-ibn-e-kaseer`), Urdu Tafsir Bayan ul Quran by Dr. Israr Ahmad (`ur-tafsir-bayan-ul-quran`), and English Tafsir Ibn Kathir via Quran.com / open-source `spa5k/tafsir_api` jsDelivr CDN.</li>
-          <li><strong>Quran Audio Reciters:</strong> Verified Ayah-by-Ayah recordings via EveryAyah.com and complete Surah recordings (including Qari Syed Sadaqat Ali from Pakistan &amp; Sudais/Shuraim with Urdu) via QuranicAudio.com.</li>
+          <li><strong>Quran Audio Reciters (25 Qaris + 2 Urdu Audio):</strong> Verified Makkah, Madinah, Pakistani (Qari Syed Sadaqat Ali, Qari Shakir Qasmi, Sudais &amp; Shuraim Urdu) &amp; International streams via EveryAyah.com, QuranicAudio.com, and MP3Quran.net. Reference YouTube links open directly on YouTube without ripping or redistribution.</li>
           <li><strong>Adhan Audio:</strong> Verified traditional Adhan recordings (Makkah, Madinah, Al-Aqsa, Mishary Alafasy) from AlAdhan.com CDN, bundled offline.</li>
           <li><strong>Live Weather &amp; Timezone:</strong> Open-Meteo open-source forecast API (`api.open-meteo.com`) + OpenStreetMap Nominatim reverse geocoding when GPS is granted.</li>
           <li><strong>Fonts:</strong> Noto Nastaliq Urdu, Amiri Quran, and Scheherazade New under the SIL Open Font License (OFL 1.1).</li>

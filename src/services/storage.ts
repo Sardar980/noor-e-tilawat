@@ -21,6 +21,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   language: 'en',
   theme: 'day',
   readingMode: 'arabic-urdu',
+  mushafDisplayMode: 'arabic-only',
+  mushafZoom: 1,
   translationEdition: 'ur.jalandhry',
   tafsirEdition: 'ur-tafseer-ibn-e-kaseer',
   arabicFontSize: 30,

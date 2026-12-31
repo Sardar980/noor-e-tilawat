@@ -1,11 +1,12 @@
 import { openDB } from 'idb';
-import type { AyahRecord, QuranMeta, TafsirEdition, TranslationEdition } from '../types';
+import type { AyahRecord, Mushaf15LineDataset, QuranMeta, TafsirEdition, TranslationEdition } from '../types';
 
 const DB_NAME = 'noor-e-tilawat-cache';
 const DB_VERSION = 1;
 
 let metaPromise: Promise<QuranMeta> | null = null;
 let uthmaniPromise: Promise<Record<string, AyahRecord[]>> | null = null;
+let mushaf15Promise: Promise<Mushaf15LineDataset> | null = null;
 const translationPromises = new Map<TranslationEdition, Promise<Record<string, string[]>>>();
 let coreTafsirPromise: Promise<Record<string, Record<string, string>>> | null = null;
 const runtimeTafsirCache = new Map<string, Record<string, string>>();
@@ -116,6 +117,16 @@ export function loadQuranUthmani(): Promise<Record<string, AyahRecord[]>> {
     });
   }
   return uthmaniPromise;
+}
+
+export function loadMushaf15Line(): Promise<Mushaf15LineDataset> {
+  if (!mushaf15Promise) {
+    mushaf15Promise = fetch('/data/mushaf-15line.json').then((r) => {
+      if (!r.ok) throw new Error('Failed to load 15-Line Madinah Mushaf dataset');
+      return r.json();
+    });
+  }
+  return mushaf15Promise;
 }
 
 export function loadTranslation(edition: TranslationEdition): Promise<Record<string, string[]>> {

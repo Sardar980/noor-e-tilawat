@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   Download,
   Headphones,
   Home,
+  Maximize2,
   Menu,
   Moon,
   Pause,
@@ -31,6 +32,7 @@ import {
   Heart,
   Layers,
 } from 'lucide-react';
+import { FullScreenAudioPlayer } from './FullScreenAudioPlayer';
 import { useApp } from '../context/AppContext';
 import { useAudio } from '../context/AudioContext';
 import { getReciterById } from '../data/reciters';
@@ -46,6 +48,7 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     navigateBack,
     openTool,
     openQuran,
+    lastRead,
     drawerOpen,
     setDrawerOpen,
     preferences,
@@ -55,6 +58,8 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     syncStatus,
     toast,
   } = useApp();
+
+  const [fullPlayerOpen, setFullPlayerOpen] = useState(false);
 
   const {
     hasActiveTrack,
@@ -91,11 +96,31 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     onClick: () => void;
   }> = [
     {
+      labelEn: '15-Line Madinah Mushaf',
+      labelUr: 'مکمل ۱۵ سطری مصحف (۶۰۴)',
+      icon: <BookOpen size={17} />,
+      onClick: () => openQuran({ surah: lastRead.surah || 1, page: lastRead.page || 1, mode: 'mushaf' }),
+    },
+    {
       labelEn: 'Manzil — 7 Divisions',
       labelUr: 'منزل (۷ منازل)',
       icon: <ShieldCheck size={17} />,
       active: activeTab === 'tools' && toolView === 'manzil',
       onClick: () => openTool('manzil'),
+    },
+    {
+      labelEn: 'Rooh-e-Quran (25 Qaris)',
+      labelUr: 'روحِ قرآن (قراء کرام)',
+      icon: <Headphones size={17} />,
+      active: activeTab === 'tools' && toolView === 'rooh',
+      onClick: () => openTool('rooh'),
+    },
+    {
+      labelEn: 'Ajmal-ut-Tilawat (Special)',
+      labelUr: 'اجمل التلاوات (منتخب تلاوتیں)',
+      icon: <Sparkles size={17} />,
+      active: activeTab === 'tools' && toolView === 'ajmal',
+      onClick: () => openTool('ajmal'),
     },
     {
       labelEn: 'Surah Index (114)',
@@ -342,19 +367,37 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
       {hasActiveTrack && (
         <div className="mini-player" role="region" aria-label="Quran Audio Mini Player">
           <div
-            style={{ minWidth: 0, flex: 1, cursor: 'pointer' }}
-            onClick={() => setActiveTab('audio')}
+            style={{ minWidth: 0, flex: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}
+            onClick={() => setFullPlayerOpen(true)}
+            title="Expand Full-Screen Quran Audio Player"
           >
-            <div style={{ fontSize: '0.86rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {currentSurahMeta?.englishName || `Surah ${surah}`}
-              {playbackMode === 'ayah' ? ` • Ayah ${ayah}` : ''}
-              {isPlayingUrduTrack ? ' (Urdu Audio)' : ''}
-            </div>
-            <div style={{ fontSize: '0.73rem', color: 'rgba(246, 241, 228, 0.78)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {isLoading ? 'Loading audio...' : reciter.name}
+            <img
+              src="/assets/icon-64.png"
+              alt=""
+              style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(226,194,115,0.45)', flexShrink: 0 }}
+            />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: '0.86rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {currentSurahMeta?.englishName || `Surah ${surah}`}
+                {playbackMode === 'ayah' ? ` • Ayah ${ayah}` : ''}
+                {isPlayingUrduTrack ? ' (Urdu Audio)' : ''}
+              </div>
+              <div style={{ fontSize: '0.73rem', color: 'rgba(246, 241, 228, 0.78)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {isLoading ? 'Loading audio...' : reciter.name}
+              </div>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              id="btn-expand-mini-player"
+              className="icon-btn"
+              style={{ width: 34, height: 34, background: 'rgba(255,255,255,0.1)', color: 'var(--gold-400)', borderColor: 'transparent' }}
+              onClick={() => setFullPlayerOpen(true)}
+              aria-label="Expand full screen player"
+              title="Expand Player"
+            >
+              <Maximize2 size={15} />
+            </button>
             <button
               className="icon-btn"
               style={{ width: 34, height: 34, background: 'rgba(255,255,255,0.1)', color: '#faf5e8', borderColor: 'transparent' }}
@@ -390,6 +433,9 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      {/* Expandable Full-Screen Quran Audio Player */}
+      <FullScreenAudioPlayer open={fullPlayerOpen} onClose={() => setFullPlayerOpen(false)} />
 
       {/* Mobile Bottom Navigation */}
       <nav className="bottom-nav" aria-label="Bottom Navigation">

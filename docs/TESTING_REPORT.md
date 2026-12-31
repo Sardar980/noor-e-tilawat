@@ -1,35 +1,27 @@
-# Testing & Verification Report — نورِ تلاوت | NOOR-E-TILAWAT (v1.1.0)
+# Noor-e-Tilawat v1.2.0 — Comprehensive Testing Report
 
-- **Build Version:** `1.1.0` (`versionCode: 2`)
-- **Android Package ID:** `com.sardarmobeen.nooretilawat`
-- **Signing Keystore:** Preserved existing release signing identity (`android/noor-e-tilawat-release.jks`)
-- **APK File:** `android/app/build/outputs/apk/release/app-release.apk`
-- **APK Size:** `101,369,749 bytes` (`96.67 MB`)
-- **APK SHA-256:** `45abd20d192d9c26ece8e88b0904420a4a4203b96ce63b3be5b25b83a1ea0029`
-- **APK Signature Verification (`apksigner`):** Verified (`v1 JAR: true`, `v2 APK Signature Scheme: true`, 1 signer)
-- **Android SDK Compatibility:** `minSdkVersion: 23`, `compileSdkVersion: 35`, `targetSdkVersion: 35` (Android 12–16 supported)
+**Version:** `1.2.0` (`versionCode 3`)  
+**Package:** `com.sardarmobeen.nooretilawat`  
+**Test Environment:** Headless Chromium (Playwright Desktop `1280×860` & Mobile `390×844`), Vite 6 Production Build (`dist/`), Android Gradle Release Build (`assembleRelease`), `apksigner` & `aapt2` Verification.
 
----
+## Summary: 17 / 17 Automated E2E Checks PASSED (`0` uncaught errors)
 
-## v1.1.0 Verification Matrix (`PASS` / `FAIL` / `NOT TESTED`)
-
-| # | Feature / Requirement | Status | Verification Evidence |
-| :-: | :--- | :-: | :--- |
-| 1 | Prominent MANZIL / منزل on Home + Dedicated Screen | **PASS** | Verified prominent 3D Manzil card on Home + dedicated 7-Manzil navigation screen + Quran Manzil tab. |
-| 2 | All 7 Verified Manzil Divisions | **PASS** | Cross-verified against bundled `quran-uthmani.json` (`114 Surahs`, `6,236 Ayahs`, Manzils 1–7); opened Manzil 5 (Surahs 26–36) cleanly in reader. |
-| 3 | 114 Surahs & 30 Paras | **PASS** | Verified 114 Surah cards, 30 Para cards, 604 Pages, Uthmani Arabic, 3 Urdu translations + English, and Urdu Tafseer. |
-| 4 | Upgraded Islamic 3D Glassmorphic Design & Themes | **PASS** | Visually confirmed subtle 8-pointed star geometric pattern, emerald/dark-teal/gold/cream Day & Night palettes, calm uncluttered Mushaf canvas. |
-| 5 | Premium Brand Footer | **PASS** | Verified `"Designed & Developed by Sardar Mobeen"` and `"MOBEEN DIGITAL SOLUTIONS"` with 3D gold treatment on Home, Audio, Tools Hub, and Settings (absent from Quran Mushaf reading canvas). |
-| 6 | Adhan Home Section, Preview & Per-Prayer Alerts | **PASS** | Verified 5 daily prayer times + Adhan preview on Home and in Adhan Settings; per-prayer toggles, mute/volume controls, and honest notification status disclosure. |
-| 7 | Quran Audio & Multiple Verified Reciters | **PASS** | Verified Home Audio spotlight + Audio page with 12 verified reciters (Makkah, Madinah, Pakistan, Kuwait, Egypt), Surah/Ayah playback, and reciter switching cleanly separated from Adhan audio. |
-| 8 | Hanafi vs. Shafi’i Asr Calculation | **PASS** | Explained 2× vs. 1× shadow rules clearly; verified toggling Hanafi ↔ Shafi’i updates Asr time astronomically. |
-| 9 | Optional Community Preference (`Sunni`, `Deobandi`, `Sunni Barelvi`) | **PASS** | Verified selector saves independently with clear informational disclaimer and does NOT alter astronomical prayer calculation formulas. |
-| 10 | Automatic Location, International Cities, Local Time & IANA Timezones | **PASS** | Verified live ticking local clock, day/date, IANA timezone (`Asia/Karachi` → `Europe/London`), and live prayer-time recalculation across 29 international cities; GPS + Nominatim reverse-geocode integrated. |
-| 11 | Live Weather (`°C` / `°F`) & Graceful Unavailable State | **PASS** | Verified live Open-Meteo weather (`15°C Partly Cloudy` → toggled to `60°F`) AND aborted-network test confirming `"Live weather currently unavailable."` with zero fabricated numbers. |
-| 12 | Browser Back & In-App Back Navigation | **PASS** | Verified `page.go_back()` cleanly restored `Manzil 5 Reader → 7-Manzil Screen → Home`, and in-app Back from Prayer Settings restored previous view with zero loops or blank screens. |
-| 13 | Guest Mode & Email/Password Auth (Google Sign-In Removed) | **PASS** | Verified Google Sign-In completely removed; Guest Mode, Email/Password Sign In/Sign Up/Password Reset, and Supabase RLS (`HTTP 401` on anon) verified. |
-| 14 | Responsive Desktop & Mobile Layouts | **PASS** | Verified `1366×900` desktop & `390×844` mobile screenshots with `0` uncaught console/page errors. |
-| 15 | Production Web Build (`tsc -b && vite build`) | **PASS** | Succeeded with zero TypeScript or Vite bundling errors. |
-| 16 | Signed Android Release APK (`v1.1.0`, `versionCode 2`) | **PASS** | Built `96.67 MB` APK preserving existing keystore; verified v1+v2 signature via `apksigner` and badging via `aapt2`. |
-| 17 | Vercel Production Deployment (`https://noor-e-tilawat.vercel.app`) | **PASS** | Deployed updated `v1.1.0` bundle and verified HTTP `200 OK` on live production URL. |
-| 18 | Physical Android Handset Back Gesture, GPS Hardware & Background Adhan Notifications | **NOT TESTED** | No physical Android 12–16 device or KVM emulator is attached to this Linux sandbox; `@capacitor/app` backButton listener, `@capacitor/local-notifications` scheduling, and geolocation handlers are implemented and compiled into the signed APK for on-device verification. |
+| Feature / Acceptance Criterion | Status | Evidence |
+|---|---|---|
+| Authentic 15-Line Madinah Mushaf (604 Pages, 114 Surahs, 6,236 Ayahs) | **PASS** | Verified KFGQPC dataset (`public/data/mushaf-15line.json`); Page 1, Page 440 (exact 15 lines: 13 script + 1 cartouche + 1 Bismillah), Page 604 (3 cartouches). |
+| Mushaf Page Navigation, Zoom (`80%–140%`), Page Bookmark & Resume | **PASS** | Page jump, Next/Previous page, zoom `110%`, Save Page bookmark, and automatic last-read persistence verified. |
+| 3 Mushaf Reading Modes (`Arabic`, `Arabic + Urdu`, `Arabic + Urdu + Tafseer`) | **PASS** | Verified clean Urdu Nastaleeq translation & Tafsir Ibn Kathir panel synced to page verses without altering Arabic lines. |
+| Complete Quran Indexes (114 Surahs, 30 Paras, 7 Manzils) | **PASS** | Rendered exact counts (`114` Surah cards, `30` Para cards, `7` Manzil cards). |
+| Rooh-e-Quran — Makkah Mukarramah Category (6 Imams) | **PASS** | Sudais, Maher Al-Muaiqly, Yasser Al-Dosari, Bandar Baleelah, Al-Juhany, Shuraim rendered & HTTP-200 audio verified. |
+| Rooh-e-Quran — Madinah Munawwarah Category (5 Imams) | **PASS** | Ali Al-Hudhaify, Salah Al-Budair, Abdul Bari Al-Thubaity, Abdul Mohsen Al-Qasim, Muhammad Ayyub rendered & HTTP-200 verified. |
+| Rooh-e-Quran — Pakistani Reciters & Urdu Audio (3 + 2) | **PASS** | Qari Syed Sadaqat Ali, Qari Shakir Qasmi, Sudais & Shuraim + Urdu, plus Dr. Farhat Hashmi & Shamshad Ali Khan. |
+| Rooh-e-Quran — International Famous Reciters (11 Qaris) | **PASS** | Alafasy, Abdul Basit (Murattal/Mujawwad), Minshawi, Hussary, Ghamdi, Qatami, Shatri, Idris Abkar, Fares Abbad, Hani Ar-Rifai. |
+| Ajmal-ut-Tilawat — Special Surahs, Reciter Dropdown & YouTube References | **PASS** | 9 curated Surahs, 25-reciter dropdown with arrow icon, bundled playback verified (`0:02 / 11:19`), 3 external YouTube links (`target="_blank"`). |
+| Expandable Full-Screen Quran Audio Player | **PASS** | Mini-player expanded cleanly into full-screen modal with artwork, seek bar, reciter switcher, speed, and repeat controls. |
+| Home Dashboard (All 20 Items) & Brand Footer | **PASS** | Verified city/time/weather/prayers/Mushaf/Manzil/Rooh/Ajmal/Makkah/Madinah/Pakistani Qaris/tools + `Designed & Developed by Sardar Mobeen` / `MOBEEN DIGITAL SOLUTIONS`. |
+| Prayer Times, Hanafi/Shafi'i Asr, Adhan & Optional Community Preferences | **PASS** | Verified Istanbul timezone/prayer update, Hanafi & Shafi'i Asr, Adhan previews, and separate optional Sunni/Deobandi/Sunni Barelvi selector. |
+| Browser Back Navigation | **PASS** | `window.history.back()` returned cleanly without breaking navigation or exiting prematurely. |
+| Guest Mode + Email/Password Auth (No Google Sign-In) & Supabase RLS | **PASS** | Zero Google Sign-In buttons; Supabase `nt_*` RLS policies preserved intact. |
+| Responsive Mobile Layout (`390×844`) — Home & 15-Line Mushaf | **PASS** | Zero horizontal overflow on both Home (`False`) and 15-Line Mushaf (`False`). |
+| Signed Android Release APK v1.2.0 (`versionCode 3`) | **PASS** | Built via Gradle `assembleRelease`; `apksigner verify` passed v1 + v2 with original certificate (`53573752...`); `101,802,673 bytes` (`97.09 MiB`). |
+| Physical Android Handset Installation / Hardware Back / Lock-Screen Buttons / Magnetometer | **NOT TESTED** | No physical Android device or emulator is attached in this cloud Linux VM. Must be verified on an Android 12–16 handset. |

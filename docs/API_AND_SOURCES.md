@@ -1,74 +1,43 @@
-# API, Content Sources & Licensing Documentation — Noor-e-Tilawat
+# Noor-e-Tilawat — Verified APIs, Mushaf Layout, Audio & Content Sources (v1.2.0)
 
-Every Quranic text, translation, Tafseer, audio recording, font, and astronomical calculation integrated into **نورِ تلاوت | NOOR-E-TILAWAT** comes from verifiable, reputable Islamic & open-source providers. No Quranic verses, translations, Hadiths, or Tafseer passages were fabricated or AI-generated.
+All Quranic text, 15-line Madinah Mushaf layout boundaries, Urdu translations, Tafseer, audio recitations, Adhan recordings, weather, and astronomical calculations in **نورِ تلاوت | NOOR-E-TILAWAT** come from verifiable, trustworthy sources. No Quranic text, translation, Tafseer, reciter affiliation, or weather measurement is ever fabricated.
 
----
+## 1. Authentic 15-Line Madinah Mushaf Layout (v1.2.0)
+- **Dataset:** `public/data/mushaf-15line.json` (2.08 MB uncompressed, bundled offline in web & Android APK)
+- **Provider:** King Fahd Glorious Quran Printing Complex (KFGQPC) 15-Line Madinah Mushaf layout metadata via **Quran.com API v4** (`https://api.quran.com/api/v4/verses/by_page/{1..604}?words=true&word_fields=text_uthmani,line_number,char_type_name`)
+- **Cross-Verification:** Independently verified upon ingestion across **604 pages, 114 Surahs, 30 Paras/Juz, 7 Manzils, and 6,236 Ayahs** preserving exact line numbers (1–15), Surah header boundaries, and Bismillah lines.
 
-## 1. Holy Quran Arabic Text (Uthmani Script)
-- **Provider:** AlQuran.cloud API (sourced from Tanzil.net Quran Text)
-- **Edition Identifier:** `quran-uthmani`
-- **Verification:** Complete 114 Surahs, 6,236 Ayahs, 30 Paras (Juz), 604 Mushaf pages, exact Ruku, Manzil, and Sajda markers verified during build ingestion.
-- **Bundling:** Stored locally at `public/data/quran-uthmani.json` and `public/data/quran-meta.json` for 100% offline reading.
+## 2. Holy Quran Arabic Text & Structural Metadata
+- **Provider:** Tanzil.net / AlQuran.cloud (`quran-uthmani`)
+- **Offline Files:** `public/data/quran-uthmani.json`, `public/data/quran-meta.json`
+- **Coverage:** 114 Surahs, 30 Paras/Juz, 7 Classical Manzils, 604 Pages, 6,236 Ayahs.
 
-## 2. Authentic Urdu & English Translations
-- **Provider:** AlQuran.cloud API
-- **Bundled Offline Editions (all 6,236 Ayahs verified):**
-  1. `ur.jalandhry` — **Maulana Fateh Muhammad Jalandhry** (Urdu)
-  2. `ur.junagarhi` — **Maulana Muhammad Junagarhi** (Urdu)
-  3. `ur.kanzuliman` — **Imam Ahmed Raza Khan — Kanz ul Iman** (Urdu)
-  4. `en.sahih` — **Sahih International** (English)
-- **Files:** `public/data/trans-ur-jalandhry.json`, `public/data/trans-ur-junagarhi.json`, `public/data/trans-ur-kanzuliman.json`, `public/data/trans-en-sahih.json`.
+## 3. Urdu & English Translations (Bundled Offline)
+- `ur.jalandhry` — Maulana Fateh Muhammad Jalandhry (Urdu)
+- `ur.junagarhi` — Maulana Muhammad Junagarhi (Urdu)
+- `ur.kanzuliman` — Imam Ahmed Raza Khan, Kanz ul Iman (Urdu)
+- `en.sahih` — Sahih International (English)
 
-## 3. Authentic Urdu & English Tafseer
-- **Provider:** Open-source Quran.com Tafsir mirror (`github.com/spa5k/tafsir_api`) served via jsDelivr CDN (`https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/`).
-- **Integrated Editions:**
-  1. `ur-tafseer-ibn-e-kaseer` — **Tafsir Ibn Kathir (Urdu)** — 45 core & Juz Amma Surahs (`1, 18, 36, 55, 56, 67, 73, 74, 78–114`) bundled offline in `public/data/tafsir/ur-ibn-kathir-core.json`; remaining Surahs fetched on demand and cached in IndexedDB.
-  2. `ur-tafsir-bayan-ul-quran` — **Tafsir Bayan ul Quran — Dr. Israr Ahmad (Urdu)** — fetched on demand and cached in IndexedDB.
-  3. `en-tafisr-ibn-kathir` — **Tafsir Ibn Kathir Abridged (English)** — fetched on demand and cached in IndexedDB.
+## 4. Authentic Tafseer Sources
+- **Bundled Offline (45 Core Surahs):** `public/data/tafsir/ur-ibn-kathir-core.json` — Tafsir Ibn Kathir (Urdu)
+- **On-Demand + IndexedDB Cached (All 114 Surahs):**
+  - `ur-tafseer-ibn-e-kaseer` — Tafsir Ibn Kathir (Urdu)
+  - `ur-tafsir-bayan-ul-quran` — Tafsir Bayan ul Quran by Dr. Israr Ahmad (Urdu)
+  - `en-tafisr-ibn-kathir` — Tafsir Ibn Kathir Abridged (English)
+  - Delivered via open-source `spa5k/tafsir_api` on jsDelivr CDN (`https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/...`).
 
-## 4. Verified Quran Audio Reciters
-Every audio URL was HTTP-verified (`200 OK`, `audio/mpeg`) prior to integration:
+## 5. Quran Audio Reciters — Rooh-e-Quran (25 Qaris + 2 Urdu Audio)
+Every reciter stream was independently verified (`HTTP 200 OK`, `audio/mpeg`) from authorized public Quran audio archives:
+- **EveryAyah.com** (`https://everyayah.com/data/...`) — Ayah-by-Ayah MP3 recitation & Ayah-by-Ayah Urdu translation audio (Dr. Farhat Hashmi, Shamshad Ali Khan).
+- **QuranicAudio.com** (`https://download.quranicaudio.com/quran/...`) — Complete 114-Surah recitations including Qari Syed Sadaqat Ali, Qari Shakir Qasmi, Sudais & Shuraim with Urdu, Abdul Bari Al-Thubaity, Sudais, Shuraim, Maher, Al-Juhany, Hudhaify, Alafasy, Abdul Basit, Minshawi, Hussary, Ghamdi, Idris Abkar.
+- **MP3Quran.net** (`https://cdn.mp3quran.net/audio/...`) — Complete 114-Surah recitations including Yasser Al-Dosari, Bandar Baleelah, Salah Al-Budair, Abdul Mohsen Al-Qasim, Muhammad Ayyub, Nasser Al-Qatami, Abu Bakr Al-Shatri, Fares Abbad, Hani Ar-Rifai.
+- **Bundled Offline Daily Surahs (Alafasy):** 11 Surahs (`001, 036, 055, 056, 067, 073, 074, 109, 112, 113, 114`) stored in `public/audio/surahs/`.
+- **YouTube Reference Links Policy:** Supplied YouTube links (`https://youtu.be/3Wcp094o2EE`, `https://youtu.be/tQHAwV9B8hQ`, `https://youtu.be/EOy77foLSEU`) are presented strictly as external YouTube listening links (`target="_blank" rel="noopener noreferrer"`). Noor-e-Tilawat never rips, downloads, or redistributes YouTube audio.
 
-| Reciter | Origin | Playback Mode | Verified Source |
-| :--- | :--- | :--- | :--- |
-| Mishary Rashid Alafasy | Kuwait | Ayah-by-Ayah + Full Surah (+ 11 Daily Surahs bundled offline) | EveryAyah.com & QuranicAudio.com |
-| Abdul Rahman Al-Sudais | Makkah (Masjid al-Haram) | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Saud Al-Shuraim | Makkah (Masjid al-Haram) | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Maher Al-Muaiqly | Makkah (Masjid al-Haram) | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Ali Al-Hudhaify | Madinah (Masjid an-Nabawi) | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Saad Al-Ghamdi | Madinah / Saudi Arabia | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| **Qari Syed Sadaqat Ali** | **Pakistan** | Full Surah (all 114 Surahs) | QuranicAudio.com (`sadaqat_ali`) |
-| Abdul Basit Abdul Samad (Murattal) | Egypt | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Abdul Basit Abdul Samad (Mujawwad) | Egypt | Ayah-by-Ayah | EveryAyah.com |
-| Muhammad Siddiq Al-Minshawi | Egypt | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Mahmoud Khalil Al-Hussary | Egypt | Ayah-by-Ayah + Full Surah | EveryAyah.com & QuranicAudio.com |
-| Sudais & Shuraim + Urdu Audio | Makkah + Urdu | Full Surah | QuranicAudio.com |
-| **Dr. Farhat Hashmi** (Urdu Translation Audio) | **Pakistan** | Ayah-by-Ayah Urdu Audio Chaining | EveryAyah.com |
-| **Shamshad Ali Khan** (Urdu Translation Audio) | **Pakistan** | Ayah-by-Ayah Urdu Audio Chaining | EveryAyah.com |
+## 6. Adhan Audio (Bundled Offline)
+- Makkah (Masjid al-Haram), Madinah (Masjid an-Nabawi), Al-Aqsa, and Mishary Alafasy Adhans sourced from AlAdhan.com archive and bundled under `public/audio/adhan/`. Kept strictly separate from Quran recitation playback.
 
-## 5. Verified Adhan Audio Recordings (Bundled Offline)
-- **Provider:** AlAdhan.com CDN (`https://cdn.aladhan.com/audio/adhans/`)
-- **Bundled Offline Tracks:**
-  - `public/audio/adhan/adhan-makkah.mp3` (Masjid al-Haram, Makkah)
-  - `public/audio/adhan/adhan-madinah.mp3` (Masjid an-Nabawi, Madinah)
-  - `public/audio/adhan/adhan-aqsa.mp3` (Masjid Al-Aqsa)
-  - `public/audio/adhan/adhan-alafasy.mp3` (Mishary Rashid Alafasy)
-
-## 6. Prayer Times, Qibla & Hijri Calendar
-- **Prayer & Qibla Calculation Engine:** `adhan` (MIT License) — pure on-device astronomical calculation supporting University of Islamic Sciences Karachi, Muslim World League, Umm al-Qura, ISNA, Egyptian, Dubai, Kuwait, Qatar, and Moonsighting Committee methods + Hanafi & Shafi Asr shadow calculations. Works 100% offline.
-- **Hijri Calendar:** Built-in `Intl.DateTimeFormat` (`islamic-umalqura`) with algorithmic fallback and manual moon-sighting offset (`-2` to `+2` days).
-
-## 7. Open-License Fonts (Bundled Offline)
-All bundled fonts are licensed under the **SIL Open Font License 1.1 (OFL-1.1)** from Google Fonts:
-- `NotoNastaliqUrdu-Variable.ttf` — Authentic Nastaleeq typography for Urdu translations, Tafseer, and UI.
-- `AmiriQuran-Regular.ttf` — Classical Quranic Naskh script.
-- `ScheherazadeNew-Regular.ttf` & `ScheherazadeNew-Bold.ttf` — High-legibility Arabic Uthmani script.
-
-## 8. Curated Duas, Azkar, Hadiths & Educational Guides
-- Every Hadith and Masnoon Dua displays its exact canonical source (e.g., *Sahih al-Bukhari*, *Sahih Muslim*, *Sunan Abi Dawud*, *Jami` at-Tirmidhi*, or *Quran Surah:Ayah*).
-- Educational sections (Wudu Guide, Salah Guide, Zakat Calculator, Islamic Knowledge) are explicitly labeled as educational references and clearly separated from direct Quranic and Hadith text.
-
-## 9. Optional User Accounts & Cloud Sync
-- **Provider:** Supabase Auth + PostgreSQL (with strict Row Level Security on `nt_user_state`, `nt_bookmarks`, `nt_reading_history`, `nt_tasbeeh_counters`).
-- **Frontend Security:** Only `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_PUBLISHABLE_KEY` are exposed to the client; `anon` access to `nt_*` tables is revoked, and `authenticated` users can only read/write rows matching `(select auth.uid()) = user_id`.
-- **Guest Mode:** Full offline & online Quran, audio, prayer, Qibla, Tasbeeh, and bookmark functionality operates without an account.
+## 7. Astronomical Prayer Times, Qibla, Weather & Fonts
+- **Prayer Times & Qibla:** `adhan` npm library (astronomical formulas with Hanafi / Shafi'i Asr calculation and international calculation methods).
+- **Weather & Geolocation:** Open-Meteo Forecast API (`https://api.open-meteo.com`) + OpenStreetMap Nominatim reverse geocoding (with honest unavailable/offline fallback states).
+- **Typography:** Noto Nastaliq Urdu, Amiri Quran, and Scheherazade New under the SIL Open Font License (OFL 1.1), bundled under `public/fonts/`.

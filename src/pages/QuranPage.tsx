@@ -33,6 +33,7 @@ import {
   TRANSLATION_EDITIONS,
 } from '../services/quranData';
 import type { AyahRecord, ReadingMode, TafsirEdition, TranslationEdition } from '../types';
+import { MadinahMushafReader } from '../components/MadinahMushafReader';
 import { ManzilView } from './ManzilPage';
 
 interface DisplayedVerse {
@@ -82,7 +83,7 @@ export function QuranPage() {
 
   // Active reading context
   const [readerMode, setReaderMode] = useState<'surah' | 'juz' | 'manzil' | 'page' | 'special'>(
-    quranTarget.mode || 'surah'
+    quranTarget.mode && quranTarget.mode !== 'mushaf' ? quranTarget.mode : 'surah'
   );
   const [activeSurah, setActiveSurah] = useState<number>(quranTarget.surah || 1);
   const [activeJuz, setActiveJuz] = useState<number>(quranTarget.juz || 1);
@@ -97,10 +98,17 @@ export function QuranPage() {
   const [tafsirCache, setTafsirCache] = useState<Record<string, { ayahs: Record<string, string>; source: string; error?: string }>>({});
   const [tafsirLoading, setTafsirLoading] = useState(false);
 
-  // Sync external navigation targets (Resume Reading, Manzil, Popular Surah, Drawer)
+  // Sync external navigation targets (Resume Reading, Mushaf, Manzil, Popular Surah, Drawer)
   useEffect(() => {
     if (!quranTarget.nonce) return;
-    if (quranTarget.mode === 'manzil' && quranTarget.manzil) {
+    if (quranTarget.mode === 'mushaf' || quranTarget.mode === 'page') {
+      if (quranTarget.page) {
+        setActivePage(quranTarget.page);
+      } else if (quranTarget.surah && meta?.surahs[quranTarget.surah - 1]) {
+        setActivePage(meta.surahs[quranTarget.surah - 1].startPage);
+      }
+      setOpenTafsirKey(null);
+    } else if (quranTarget.mode === 'manzil' && quranTarget.manzil) {
       setReaderMode('manzil');
       setActiveManzil(quranTarget.manzil);
       const mInfo = SEVEN_MANZILS[quranTarget.manzil - 1];
@@ -109,10 +117,6 @@ export function QuranPage() {
     } else if (quranTarget.mode === 'juz' && quranTarget.juz) {
       setReaderMode('juz');
       setActiveJuz(quranTarget.juz);
-      setOpenTafsirKey(null);
-    } else if (quranTarget.mode === 'page' && quranTarget.page) {
-      setReaderMode('page');
-      setActivePage(quranTarget.page);
       setOpenTafsirKey(null);
     } else if (quranTarget.mode === 'special' && quranTarget.specialId) {
       setReaderMode('special');
@@ -124,7 +128,7 @@ export function QuranPage() {
       setJumpAyah(quranTarget.ayah || 1);
       setOpenTafsirKey(null);
     }
-  }, [quranTarget]);
+  }, [quranTarget, meta]);
 
   // Load Uthmani + Selected Translation
   useEffect(() => {
@@ -345,9 +349,8 @@ export function QuranPage() {
 
   const handleOpenPage = (pageNum: number) => {
     const clamped = Math.max(1, Math.min(604, pageNum));
-    setReaderMode('page');
     setActivePage(clamped);
-    setQuranViewMode('reader');
+    setQuranViewMode('mushaf');
     setOpenTafsirKey(null);
   };
 
@@ -417,6 +420,13 @@ export function QuranPage() {
 
         <div className="segmented" role="tablist">
           <button
+            id="tab-quran-mushaf"
+            className={`segmented-btn ${quranViewMode === 'mushaf' ? 'active' : ''}`}
+            onClick={() => setQuranViewMode('mushaf')}
+          >
+            {isUr ? 'مکمل مصحف (۶۰۴)' : '15-Line Mushaf'}
+          </button>
+          <button
             id="tab-quran-surahs"
             className={`segmented-btn ${quranViewMode === 'surahs' ? 'active' : ''}`}
             onClick={() => setQuranViewMode('surahs')}
@@ -456,10 +466,18 @@ export function QuranPage() {
             className={`segmented-btn ${quranViewMode === 'reader' ? 'active' : ''}`}
             onClick={() => setQuranViewMode('reader')}
           >
-            {isUr ? 'ریڈر' : 'Reader'}
+            {isUr ? 'آیت ریڈر' : 'Verse Reader'}
           </button>
         </div>
       </div>
+
+      {/* FULL-PAGE 15-LINE MADINAH MUSHAF VIEW */}
+      {quranViewMode === 'mushaf' && (
+        <MadinahMushafReader
+          initialPage={activePage}
+          onPageChange={(p) => setActivePage(p)}
+        />
+      )}
 
       {/* SURAH INDEX VIEW */}
       {quranViewMode === 'surahs' && (

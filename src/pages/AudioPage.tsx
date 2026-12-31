@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  Headphones,
   Heart,
   Pause,
   Play,
@@ -10,6 +11,7 @@ import {
   Search,
   SkipBack,
   SkipForward,
+  Sparkles,
   Square,
   Trash2,
   Volume2,
@@ -43,7 +45,7 @@ function formatTime(sec: number): string {
 }
 
 export function AudioPage({ initialSection = 'player' }: { initialSection?: 'player' | 'reciters' | 'downloads' }) {
-  const { meta, preferences, updatePreferences, showToast } = useApp();
+  const { meta, preferences, updatePreferences, openTool, showToast } = useApp();
   const {
     isPlaying,
     isLoading,
@@ -108,7 +110,12 @@ export function AudioPage({ initialSection = 'player' }: { initialSection?: 'pla
     if (regionFilter === 'Favorites') {
       return VERIFIED_RECITERS.filter((r) => preferences.favoriteReciterIds.includes(r.id));
     }
-    return VERIFIED_RECITERS.filter((r) => r.region === regionFilter);
+    if (regionFilter === 'International') {
+      return VERIFIED_RECITERS.filter((r) => r.category === 'international');
+    }
+    return VERIFIED_RECITERS.filter(
+      (r) => r.region === regionFilter || r.category === regionFilter.toLowerCase()
+    );
   }, [regionFilter, preferences.favoriteReciterIds]);
 
   const filteredSurahs = useMemo(() => {
@@ -192,6 +199,35 @@ export function AudioPage({ initialSection = 'player' }: { initialSection?: 'pla
             {isUr ? `ڈاؤن لوڈز (${downloads.length})` : `Downloads (${downloads.length})`}
           </button>
         </div>
+      </div>
+
+      {/* FEATURED AUDIO LIBRARIES: ROOH-E-QURAN & AJMAL-UT-TILAWAT */}
+      <div className="grid-2">
+        <button
+          className="card-gold"
+          style={{ textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, cursor: 'pointer' }}
+          onClick={() => openTool('rooh')}
+        >
+          <div>
+            <span className="status-pill gold" style={{ fontSize: '0.7rem' }}>روحِ قرآن • 4 Categories</span>
+            <div style={{ fontWeight: 700, fontSize: '1rem', marginTop: 4 }}>Rooh-e-Quran — Reciters Library</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Makkah, Madinah, Pakistani & International Qaris</div>
+          </div>
+          <div className="tool-icon-wrap"><Headphones size={20} /></div>
+        </button>
+
+        <button
+          className="card-gold"
+          style={{ textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, cursor: 'pointer' }}
+          onClick={() => openTool('ajmal')}
+        >
+          <div>
+            <span className="status-pill gold" style={{ fontSize: '0.7rem' }}>أَجْمَلُ التِّلَاوَاتِ</span>
+            <div style={{ fontWeight: 700, fontSize: '1rem', marginTop: 4 }}>Ajmal-ut-Tilawat — Special Surahs</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Ar-Rahman, Yaseen, Mulk, Kahf, Maryam & Reciter Dropdown</div>
+          </div>
+          <div className="tool-icon-wrap"><Sparkles size={20} /></div>
+        </button>
       </div>
 
       {/* ACTIVE PLAYER HERO CARD */}
@@ -404,7 +440,7 @@ export function AudioPage({ initialSection = 'player' }: { initialSection?: 'pla
       {section === 'reciters' && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {['All', 'Makkah', 'Madinah', 'Pakistan', 'Kuwait', 'Egypt', 'Favorites'].map((reg) => (
+            {['All', 'Makkah', 'Madinah', 'Pakistan', 'International', 'Favorites'].map((reg) => (
               <button
                 key={reg}
                 className={`btn btn-sm ${regionFilter === reg ? 'btn-primary' : ''}`}
