@@ -44,6 +44,7 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     activeTab,
     setActiveTab,
     toolView,
+    quranViewMode,
     canGoBack,
     navigateBack,
     openTool,
@@ -59,6 +60,7 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     toast,
   } = useApp();
 
+  const isImmersiveMushaf = activeTab === 'quran' && quranViewMode === 'mushaf';
   const [fullPlayerOpen, setFullPlayerOpen] = useState(false);
 
   const {
@@ -96,10 +98,17 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
     onClick: () => void;
   }> = [
     {
-      labelEn: '15-Line Madinah Mushaf',
-      labelUr: 'مکمل ۱۵ سطری مصحف (۶۰۴)',
+      labelEn: '15-Line Madani Mushaf',
+      labelUr: 'مکمل ۱۵ سطری مدنی مصحف',
       icon: <BookOpen size={17} />,
       onClick: () => openQuran({ surah: lastRead.surah || 1, page: lastRead.page || 1, mode: 'mushaf' }),
+    },
+    {
+      labelEn: 'Adhan Library (Makkah • Madinah • PK)',
+      labelUr: 'اذان لائبریری (مکہ • مدینہ • پاکستان)',
+      icon: <Volume2 size={17} />,
+      active: activeTab === 'tools' && toolView === 'adhan',
+      onClick: () => openTool('adhan'),
     },
     {
       labelEn: 'Manzil — 7 Divisions',
@@ -264,9 +273,9 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="app-shell">
-      {/* Desktop Sidebar */}
-      <aside className="desktop-sidebar">{renderSidebarInner(false)}</aside>
+    <div className={`app-shell ${isImmersiveMushaf ? 'is-immersive-mushaf' : ''}`}>
+      {/* Desktop Sidebar (hidden during pure full-screen Mushaf) */}
+      {!isImmersiveMushaf && <aside className="desktop-sidebar">{renderSidebarInner(false)}</aside>}
 
       {/* Mobile Slide Drawer */}
       {drawerOpen && (
@@ -277,7 +286,8 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content */}
-      <div className={`main-viewport ${hasActiveTrack ? 'has-mini-player' : ''}`}>
+      <div className={`main-viewport ${hasActiveTrack ? 'has-mini-player' : ''} ${isImmersiveMushaf ? 'immersive-viewport' : ''}`}>
+        {!isImmersiveMushaf && (
         <header className="top-bar">
           <div className="top-bar-left">
             <button
@@ -359,13 +369,18 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </header>
+        )}
 
         <main style={{ flex: 1 }}>{children}</main>
       </div>
 
       {/* Persistent Mini Audio Player */}
       {hasActiveTrack && (
-        <div className="mini-player" role="region" aria-label="Quran Audio Mini Player">
+        <div
+          className={`mini-player ${isImmersiveMushaf ? 'mini-player-immersive' : ''}`}
+          role="region"
+          aria-label="Quran Audio Mini Player"
+        >
           <div
             style={{ minWidth: 0, flex: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }}
             onClick={() => setFullPlayerOpen(true)}
@@ -437,7 +452,8 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
       {/* Expandable Full-Screen Quran Audio Player */}
       <FullScreenAudioPlayer open={fullPlayerOpen} onClose={() => setFullPlayerOpen(false)} />
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation (hidden in full-screen Mushaf so Mushaf fills the screen) */}
+      {!isImmersiveMushaf && (
       <nav className="bottom-nav" aria-label="Bottom Navigation">
         {navItems.map((item) => (
           <button
@@ -454,6 +470,7 @@ export function NavigationShell({ children }: { children: React.ReactNode }) {
           </button>
         ))}
       </nav>
+      )}
 
       {/* Toast Notification */}
       {toast && (

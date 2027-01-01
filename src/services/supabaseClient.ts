@@ -97,11 +97,12 @@ export async function pushUserDataToCloud(user: User, bundle: CloudUserBundle): 
   );
   if (stateErr) throw stateErr;
 
-  // Sync bookmarks (upsert existing, remove deleted on server)
-  const { error: delBmErr } = await supabase.from('nt_bookmarks').delete().eq('user_id', user.id);
-  if (delBmErr) throw delBmErr;
-  if (bundle.bookmarks.length > 0) {
-    const bmRows = bundle.bookmarks.slice(0, 200).map((b) => ({
+  // Safe non-destructive bookmark sync: deduplicate, upsert active bookmarks first, then prune only deleted ones
+  const dedupedBookmarks = Array.from(
+    new Map(bundle.bookmarks.slice(0, 200).map((b) => [`${b.kind}:${b.refId}`, b])).values()
+  );
+  if (dedupedBookmarks.length > 0) {
+    const bmRows = dedupedBookmarks.map((b) => ({
       user_id: user.id,
       kind: b.kind,
       surah_number: b.surahNumber ?? null,
@@ -116,12 +117,28 @@ export async function pushUserDataToCloud(user: User, bundle: CloudUserBundle): 
       .upsert(bmRows, { onConflict: 'user_id,kind,ref_id' });
     if (bmErr) throw bmErr;
   }
+  const { data: existingBm } = await supabase
+    .from('nt_bookmarks')
+    .select('id, kind, ref_id')
+    .eq('user_id', user.id);
+  if (existingBm && existingBm.length > 0) {
+    const activeKeys = new Set(dedupedBookmarks.map((b) => `${b.kind}:${b.refId}`));
+    const staleIds = existingBm
+      .filter((row) => !activeKeys.has(`${row.kind}:${row.ref_id}`))
+      .map((row) => row.id);
+    if (staleIds.length > 0) {
+      await supabase.from('nt_bookmarks').delete().eq('user_id', user.id).in('id', staleIds);
+    }
+  }
 
-  // Sync recent reading history (up to 60 items)
+  // Sync recent reading history (deduplicated up to 60 items)
   if (bundle.history.length > 0) {
+    const dedupedHist = Array.from(
+      new Map(bundle.history.slice(0, 60).map((h) => [`${h.surahNumber}:${h.ayahNumber}`, h])).values()
+    );
     const { error: delHistErr } = await supabase.from('nt_reading_history').delete().eq('user_id', user.id);
     if (delHistErr) throw delHistErr;
-    const histRows = bundle.history.slice(0, 60).map((h) => ({
+    const histRows = dedupedHist.map((h) => ({
       user_id: user.id,
       surah_number: h.surahNumber,
       ayah_number: h.ayahNumber,

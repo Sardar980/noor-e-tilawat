@@ -171,10 +171,11 @@ export function HomePage() {
   const activeReciter = getReciterById(reciterId);
   const activeAdhan = VERIFIED_ADHANS.find((a) => a.id === preferences.adhanId) || VERIFIED_ADHANS[0];
   const goalPct = Math.min(100, Math.round((readingGoal.todayAyahsRead / Math.max(1, readingGoal.dailyAyahTarget)) * 100));
+  const [startSurahChoice, setStartSurahChoice] = useState<number>(1);
 
   const toggleHomeAdhanPreview = () => {
     if (preferences.prayerReminders.muted) {
-      showToast('Adhan audio is muted. Open Adhan Settings to unmute.');
+      showToast('Adhan audio is muted. Open Adhan Library to unmute.');
       return;
     }
     stopAudio();
@@ -188,7 +189,7 @@ export function HomePage() {
       setPreviewingAdhan(false);
       return;
     }
-    el.src = activeAdhan.localUrl;
+    el.src = activeAdhan.localUrl || activeAdhan.remoteUrl;
     el.volume = preferences.prayerReminders.adhanVolume;
     el.play()
       .then(() => setPreviewingAdhan(true))
@@ -430,7 +431,7 @@ export function HomePage() {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
             <span style={{ fontSize: '0.78rem', color: 'rgba(250,246,236,0.82)' }}>
-              <Bell size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Adhan: <strong>{activeAdhan.name}</strong> ({preferences.prayerReminders.muted ? 'Muted' : 'Ready'})
+              <Bell size={13} style={{ display: 'inline', verticalAlign: '-2px' }} /> Adhan: <strong>{activeAdhan.muezzin}</strong> ({preferences.prayerReminders.muted ? 'Muted' : 'Ready'})
             </span>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
@@ -444,36 +445,44 @@ export function HomePage() {
                 <span>{previewingAdhan ? 'Stop Adhan' : 'Preview Adhan'}</span>
               </button>
               <button
-                id="btn-home-adhan-settings"
+                id="btn-home-adhan-library"
                 type="button"
                 className="btn btn-sm btn-gold"
+                onClick={() => openTool('adhan')}
+              >
+                <Volume2 size={13} /> {isUr ? 'مکمل اذان لائبریری' : 'Adhan Library'}
+              </button>
+              <button
+                id="btn-home-adhan-settings"
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.1)', color: '#f3d782', borderColor: 'rgba(226,194,115,0.32)' }}
                 onClick={() => openTool('prayer')}
               >
-                <Bell size={13} /> {isUr ? 'اذان اور نماز ترتیبات' : 'Adhan & Prayer Settings'}
+                <Bell size={13} /> {isUr ? 'اوقاتِ نماز' : 'Prayer Times'}
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. QURAN READING / RESUME READING + DAILY GOAL */}
+      {/* 4. CONTINUE READING (LAST READ) + START READING CARDS */}
       <section className="grid-2">
-        <div className="card-gold" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+        <div id="home-last-read-card" className="card-gold" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="status-pill gold">{isUr ? 'تلاوت جاری رکھیں' : 'Continue Quran Reading'}</span>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <span className="status-pill gold">{isUr ? 'آخری تلاوت • جاری رکھیں' : 'Last Read • Continue Reading'}</span>
+              <span id="home-last-read-meta" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                 {isUr ? `پارہ ${lastRead.juz} • صفحہ ${lastRead.page}` : `Para ${lastRead.juz} • Page ${lastRead.page}`}
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 10 }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.18rem' }}>
+                <h2 id="home-last-read-surah" style={{ margin: 0, fontSize: '1.18rem' }}>
                   {lastSurahMeta ? `${lastSurahMeta.number}. ${lastSurahMeta.englishName}` : `Surah ${lastRead.surah}`}
                 </h2>
                 <p style={{ margin: '3px 0 0', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
-                  {isUr ? `آیت نمبر ${lastRead.ayah}` : `Last read at Ayah ${lastRead.ayah}`}
-                  {lastSurahMeta ? ` / ${lastSurahMeta.ayahCount}` : ''}
+                  {isUr ? `آیت ${lastRead.ayah} • صفحہ ${lastRead.page} / ۶۰۴` : `Ayah ${lastRead.ayah} • Page ${lastRead.page} of 604`}
                 </p>
               </div>
               {lastSurahMeta && (
@@ -486,35 +495,36 @@ export function HomePage() {
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
-              id="btn-home-full-mushaf"
+              id="btn-resume-reading"
               className="btn btn-gold"
               style={{ flex: '1 1 160px' }}
-              onClick={() => openQuran({ surah: lastRead.surah || 1, page: lastRead.page || 1, mode: 'mushaf' })}
+              onClick={() => openQuran({ surah: lastRead.surah || 1, ayah: lastRead.ayah || 1, page: lastRead.page || 1, mode: 'mushaf' })}
             >
               <BookOpen size={16} />
-              <span>{isUr ? '۱۵ سطری مکمل مصحف' : 'Full Mushaf Reader'}</span>
+              <span>{isUr ? 'تلاوت جاری رکھیں' : 'Continue Reading'}</span>
             </button>
             <button
-              id="btn-resume-reading"
+              id="btn-home-full-mushaf"
               className="btn btn-primary"
-              style={{ flex: '1 1 140px' }}
-              onClick={() => openQuran({ surah: lastRead.surah, ayah: lastRead.ayah, mode: 'surah', openInReader: true })}
+              style={{ flex: '1 1 130px' }}
+              onClick={() => openQuran({ surah: lastRead.surah || 1, ayah: lastRead.ayah || 1, mode: 'surah', openInReader: true })}
             >
               <FileText size={15} />
-              <span>{isUr ? 'تلاوت جاری رکھیں' : 'Resume Reading'}</span>
+              <span>{isUr ? 'آیت وار ریڈر' : 'Verse Reader'}</span>
             </button>
             <button className="btn" onClick={() => (resumeState ? resumeLastAudio() : playSurah(lastRead.surah))}>
               <Play size={15} />
-              <span>{isUr ? 'آڈیو سنیں' : 'Audio'}</span>
+              <span>{isUr ? 'سنیں' : 'Listen'}</span>
             </button>
           </div>
         </div>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+        {/* START READING & DAILY READING GOAL */}
+        <div id="home-start-reading-card" className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <div className="section-head" style={{ marginBottom: 6 }}>
               <div>
-                <h2 className="section-title">{isUr ? 'روزانہ تلاوت اور قرآن فہرست' : 'Daily Goal & Quick Quran'}</h2>
+                <h2 className="section-title">{isUr ? 'تلاوت شروع کریں اور ہدف' : 'Start Reading & Daily Goal'}</h2>
                 <p className="section-subtitle">
                   {readingGoal.todayAyahsRead} / {readingGoal.dailyAyahTarget} Ayahs today • {readingGoal.streakDays} day streak
                 </p>
@@ -524,17 +534,49 @@ export function HomePage() {
             <div className="progress-track">
               <div className="progress-fill" style={{ width: `${goalPct}%` }} />
             </div>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}>
+              <select
+                id="select-home-start-surah"
+                className="select"
+                style={{ flex: 1, fontSize: '0.82rem', padding: '7px 10px' }}
+                value={startSurahChoice}
+                onChange={(e) => setStartSurahChoice(Number(e.target.value))}
+                aria-label="Choose starting Surah"
+              >
+                {(meta?.surahs || []).map((s) => (
+                  <option key={s.number} value={s.number}>
+                    {s.number}. {s.englishName} (p.{s.startPage})
+                  </option>
+                ))}
+              </select>
+              <button
+                id="btn-home-start-reading"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  const sm = meta?.surahs[startSurahChoice - 1];
+                  openQuran({
+                    surah: startSurahChoice,
+                    ayah: 1,
+                    page: sm?.startPage || 1,
+                    mode: 'mushaf',
+                  });
+                }}
+              >
+                <BookOpen size={14} />
+                <span>{isUr ? 'شروع کریں' : 'Start Reading'}</span>
+              </button>
+            </div>
           </div>
 
-          {/* 6. 114 SURAHS, 30 PARAS & 9. TAFSEER / URDU TRANSLATION */}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               id="btn-home-114-surahs"
-              className="btn btn-sm btn-primary"
+              className="btn btn-sm"
               style={{ flex: 1 }}
               onClick={() => openQuran({ surah: 1, mode: 'surah' })}
             >
-              <BookOpen size={14} /> {isUr ? '۱۱۴ سورتیں' : '114 Surahs'}
+              <BookOpen size={14} /> {isUr ? '۱۱۴ سورتیں' : 'Surah Index'}
             </button>
             <button
               id="btn-home-30-paras"
@@ -542,17 +584,36 @@ export function HomePage() {
               style={{ flex: 1 }}
               onClick={() => openQuran({ surah: 1, mode: 'juz', juz: 1 })}
             >
-              <Layers size={14} /> {isUr ? '۳۰ پارے' : '30 Paras'}
+              <Layers size={14} /> {isUr ? '۳۰ پارے' : 'Para Index'}
             </button>
             <button
-              id="btn-home-tafseer"
+              id="btn-home-bookmarks-quick"
               className="btn btn-sm"
-              onClick={() => openQuran({ surah: lastRead.surah || 1, ayah: lastRead.ayah || 1, mode: 'surah', openInReader: true })}
+              onClick={() => openTool('bookmarks')}
             >
-              <FileText size={14} /> {isUr ? 'ترجمہ و تفسیر' : 'Tafseer & Urdu'}
+              <Bookmark size={14} /> {isUr ? `بک مارکس (${bookmarks.length})` : `Bookmarks (${bookmarks.length})`}
             </button>
           </div>
         </div>
+      </section>
+
+      {/* COMPLETE ISLAMIC QUICK ACCESS DASHBOARD */}
+      <section aria-label="Islamic Dashboard Shortcuts" className="home-quick-grid">
+        {[
+          { id: 'qa-quran', en: 'Quran Mushaf', ur: 'مکمل قرآن', icon: <BookOpen size={18} />, onClick: () => openQuran({ surah: lastRead.surah || 1, page: lastRead.page || 1, mode: 'mushaf' }) },
+          { id: 'qa-listen', en: 'Listen Quran', ur: 'تلاوت سنیں', icon: <Headphones size={18} />, onClick: () => setActiveTab('audio') },
+          { id: 'qa-adhan', en: 'Adhan Library', ur: 'اذان لائبریری', icon: <Volume2 size={18} />, onClick: () => openTool('adhan') },
+          { id: 'qa-prayer', en: 'Prayer Times', ur: 'اوقاتِ نماز', icon: <Bell size={18} />, onClick: () => openTool('prayer') },
+          { id: 'qa-qibla', en: 'Qibla', ur: 'قبلہ نما', icon: <Compass size={18} />, onClick: () => openTool('qibla') },
+          { id: 'qa-tasbeeh', en: 'Tasbeeh', ur: 'تسبیح', icon: <Heart size={18} />, onClick: () => openTool('tasbeeh') },
+          { id: 'qa-calendar', en: 'Hijri Calendar', ur: 'ہجری کیلنڈر', icon: <Calendar size={18} />, onClick: () => openTool('calendar') },
+          { id: 'qa-settings', en: 'Settings', ur: 'ترتیبات', icon: <Star size={18} />, onClick: () => setActiveTab('settings') },
+        ].map((item) => (
+          <button key={item.id} id={item.id} className="home-quick-tile" onClick={item.onClick}>
+            <span className="home-quick-icon">{item.icon}</span>
+            <span>{isUr ? item.ur : item.en}</span>
+          </button>
+        ))}
       </section>
 
       {/* 5. PROMINENT MANZIL / منزل FEATURE CARD (ALL 7 MANZILS) */}

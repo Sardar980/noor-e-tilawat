@@ -1,11 +1,12 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { getAdhanById } from '../data/adhanLibrary';
 import type { DailyPrayerSchedule } from './prayerService';
-import type { PrayerReminderConfig } from '../types';
+import type { PrayerKey, PrayerReminderConfig } from '../types';
 
 export type NotificationPermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported';
 
-const PRAYER_NOTIF_IDS: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number> = {
+const PRAYER_NOTIF_IDS: Record<PrayerKey, number> = {
   fajr: 5001,
   dhuhr: 5002,
   asr: 5003,
@@ -61,7 +62,8 @@ export async function requestAdhanNotificationPermission(): Promise<Notification
 export async function syncNativePrayerNotifications(
   schedule: DailyPrayerSchedule,
   reminders: PrayerReminderConfig,
-  cityName: string
+  cityName: string,
+  defaultAdhanId = 'makkah_ali_mulla'
 ): Promise<{ scheduledCount: number; platform: 'android' | 'web'; note: string }> {
   if (!isNativeAndroid()) {
     return {
@@ -76,7 +78,7 @@ export async function syncNativePrayerNotifications(
     return {
       scheduledCount: 0,
       platform: 'android',
-      note: 'Android notification permission is not granted yet. Enable permission to schedule prayer reminders.',
+      note: 'Android POST_NOTIFICATIONS permission is not granted. Background prayer reminders cannot fire until you grant permission in Android settings.',
     };
   }
 
@@ -95,7 +97,7 @@ export async function syncNativePrayerNotifications(
     }
 
     const now = Date.now();
-    const prayers: Array<{ key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'; label: string; time: Date }> = [
+    const prayers: Array<{ key: PrayerKey; label: string; time: Date }> = [
       { key: 'fajr', label: 'Fajr', time: schedule.fajr },
       { key: 'dhuhr', label: 'Dhuhr', time: schedule.dhuhr },
       { key: 'asr', label: 'Asr', time: schedule.asr },
@@ -110,12 +112,13 @@ export async function syncNativePrayerNotifications(
         if (fireAt.getTime() <= now) {
           fireAt = new Date(fireAt.getTime() + 24 * 60 * 60 * 1000);
         }
+        const prayerAdhan = getAdhanById(reminders.perPrayerAdhan?.[p.key] || defaultAdhanId);
         return {
           id: PRAYER_NOTIF_IDS[p.key],
           title: `${p.label} Prayer Time — Noor-e-Tilawat`,
-          body: `It is time for ${p.label} prayer in ${cityName}.`,
+          body: `It is time for ${p.label} prayer in ${cityName}${reminders.playAdhanAudio ? ` • ${prayerAdhan.muezzin}` : ''}.`,
           schedule: { at: fireAt, allowWhileIdle: true },
-          sound: reminders.playAdhanAudio ? 'adhan_makkah.mp3' : undefined,
+          sound: reminders.playAdhanAudio ? prayerAdhan.androidRawSound : undefined,
           smallIcon: 'ic_stat_noor',
         };
       });
@@ -127,13 +130,13 @@ export async function syncNativePrayerNotifications(
     return {
       scheduledCount: toSchedule.length,
       platform: 'android',
-      note: `Scheduled ${toSchedule.length} upcoming prayer reminders on Android. Note: OEM battery savers or Do Not Disturb mode may still defer background audio.`,
+      note: `Scheduled ${toSchedule.length} upcoming prayer reminders on Android (${reminders.playAdhanAudio ? 'Adhan Audio mode' : 'Notification-Only mode'}). Honest Android note: exact alarm timing and background playback still depend on Android Do Not Disturb, Exact Alarm settings, and OEM battery optimization.`,
     };
   } catch (err) {
     return {
       scheduledCount: 0,
       platform: 'android',
-      note: `Could not schedule Android notifications (${err instanceof Error ? err.message : 'OS restriction'}).`,
+      note: `Could not schedule Android notifications (${err instanceof Error ? err.message : 'OS restriction'}). Check notification and battery permissions in Android settings.`,
     };
   }
 }

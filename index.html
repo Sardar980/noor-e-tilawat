@@ -15,37 +15,48 @@
     <meta property="og:description" content="قرآن، تلاوت، اذان اور روحانی رہنمائی — Complete Holy Quran, 15-Line Madinah Mushaf, Rooh-e-Quran Reciters, Prayer Times & Worship App" />
     <meta property="og:image" content="/assets/icon-512.png" />
     <title>نورِ تلاوت | NOOR-E-TILAWAT — Quran, Tilawat, Adhan & Spiritual Guide</title>
-    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=121" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png?v=121" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-64.png?v=121" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png?v=121" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png?v=121" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=200" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png?v=200" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/icon-64.png?v=200" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png?v=200" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png?v=200" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <style>
-      html, body { background-color: #04241D; }
+      html, body { background-color: #04241D; margin: 0; }
       #initial-brand-loader {
         position: fixed; inset: 0; z-index: 9999;
-        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
         background: radial-gradient(circle at 50% 38%, #093d31 0%, #04241d 60%, #021611 100%);
         color: #f3d782; text-align: center; padding: 24px;
       }
       #initial-brand-loader img {
-        width: 118px; height: 118px; border-radius: 26px;
+        width: 112px; height: 112px; border-radius: 26px;
         border: 2px solid rgba(226, 194, 115, 0.58);
         box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
       }
       #initial-brand-loader .ld-en {
         font-family: Georgia, serif; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.16em;
       }
+      #initial-brand-loader .ld-tag {
+        font-family: system-ui, sans-serif; font-size: 0.82rem; color: rgba(250, 246, 236, 0.88);
+      }
       #initial-brand-loader .ld-credit {
-        font-family: system-ui, sans-serif; font-size: 0.68rem; letter-spacing: 0.2em; color: rgba(247, 236, 206, 0.78);
-        margin-top: 8px;
+        font-family: system-ui, sans-serif; font-size: 0.62rem; letter-spacing: 0.14em; color: rgba(247, 236, 206, 0.72);
+        margin-top: 8px; max-width: 340px; line-height: 1.5;
       }
     </style>
   </head>
@@ -54,7 +65,8 @@
       <div id="initial-brand-loader" aria-label="Loading Noor-e-Tilawat">
         <img src="/assets/icon-192.png" alt="Noor-e-Tilawat" />
         <div class="ld-en">NOOR-E-TILAWAT</div>
-        <div class="ld-credit">MOBEEN DIGITAL SOLUTIONS</div>
+        <div class="ld-tag">The Light of the Holy Quran</div>
+        <div class="ld-credit">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN • MOBEEN DIGITAL SOLUTIONS</div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

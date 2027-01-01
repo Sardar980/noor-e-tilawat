@@ -1,5 +1,7 @@
 import React from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavigationShell } from './components/NavigationShell';
+import { SplashOverlay } from './components/SplashOverlay';
 import { AppProvider, useApp } from './context/AppContext';
 import { AudioProvider } from './context/AudioContext';
 import { SettingsPage } from './pages/AccountAndSettings';
@@ -28,12 +30,15 @@ function ActiveScreen() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AudioProvider>
-        <NavigationShell>
-          <ActiveScreen />
-        </NavigationShell>
-      </AudioProvider>
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <AudioProvider>
+          <SplashOverlay />
+          <NavigationShell>
+            <ActiveScreen />
+          </NavigationShell>
+        </AudioProvider>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

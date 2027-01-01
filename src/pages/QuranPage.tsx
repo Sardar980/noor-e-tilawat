@@ -403,6 +403,15 @@ export function QuranPage() {
   const currentReciter = getReciterById(preferences.selectedReciterId);
   const currentSpecial = SPECIAL_SELECTIONS.find((s) => s.id === activeSpecialId);
 
+  if (quranViewMode === 'mushaf') {
+    return (
+      <MadinahMushafReader
+        initialPage={activePage}
+        onPageChange={(p) => setActivePage(p)}
+      />
+    );
+  }
+
   return (
     <div className="page-container" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Top Quran Navigation Mode Tabs */}
@@ -421,7 +430,7 @@ export function QuranPage() {
         <div className="segmented" role="tablist">
           <button
             id="tab-quran-mushaf"
-            className={`segmented-btn ${quranViewMode === 'mushaf' ? 'active' : ''}`}
+            className="segmented-btn"
             onClick={() => setQuranViewMode('mushaf')}
           >
             {isUr ? 'مکمل مصحف (۶۰۴)' : '15-Line Mushaf'}
@@ -470,14 +479,6 @@ export function QuranPage() {
           </button>
         </div>
       </div>
-
-      {/* FULL-PAGE 15-LINE MADINAH MUSHAF VIEW */}
-      {quranViewMode === 'mushaf' && (
-        <MadinahMushafReader
-          initialPage={activePage}
-          onPageChange={(p) => setActivePage(p)}
-        />
-      )}
 
       {/* SURAH INDEX VIEW */}
       {quranViewMode === 'surahs' && (

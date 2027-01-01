@@ -512,44 +512,7 @@ export const URDU_TRANSLATION_AUDIO_RECITERS: Reciter[] = [
   },
 ];
 
-export const VERIFIED_ADHANS: AdhanTrack[] = [
-  {
-    id: 'makkah',
-    name: 'Masjid al-Haram (Makkah)',
-    nameUr: 'اذان مسجد الحرام (مکہ مکرمہ)',
-    muezzin: 'Makkah Al-Mukarramah Traditional Call',
-    localUrl: '/audio/adhan/adhan-makkah.mp3',
-    remoteUrl: 'https://cdn.aladhan.com/audio/adhans/a1.mp3',
-    source: 'AlAdhan.com Verified Adhan Archive (Bundled Offline)',
-  },
-  {
-    id: 'madinah',
-    name: 'Masjid an-Nabawi (Madinah)',
-    nameUr: 'اذان مسجد نبوی (مدینہ منورہ)',
-    muezzin: 'Madinah Al-Munawwarah Traditional Call',
-    localUrl: '/audio/adhan/adhan-madinah.mp3',
-    remoteUrl: 'https://cdn.aladhan.com/audio/adhans/a2.mp3',
-    source: 'AlAdhan.com Verified Adhan Archive (Bundled Offline)',
-  },
-  {
-    id: 'alafasy',
-    name: 'Mishary Rashid Alafasy',
-    nameUr: 'مشارى راشد العفاسی اذان',
-    muezzin: 'Sheikh Mishary Rashid Alafasy',
-    localUrl: '/audio/adhan/adhan-alafasy.mp3',
-    remoteUrl: 'https://cdn.aladhan.com/audio/adhans/a4.mp3',
-    source: 'AlAdhan.com Verified Adhan Archive (Bundled Offline)',
-  },
-  {
-    id: 'aqsa',
-    name: 'Masjid Al-Aqsa',
-    nameUr: 'اذان مسجد اقصیٰ',
-    muezzin: 'Al-Quds Traditional Call',
-    localUrl: '/audio/adhan/adhan-aqsa.mp3',
-    remoteUrl: 'https://cdn.aladhan.com/audio/adhans/a3.mp3',
-    source: 'AlAdhan.com Verified Adhan Archive (Bundled Offline)',
-  },
-];
+export { ADHAN_LIBRARY as VERIFIED_ADHANS, getAdhanById } from './adhanLibrary';
 
 export function pad3(n: number): string {
   return String(n).padStart(3, '0');

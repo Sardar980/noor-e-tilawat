@@ -1,23 +1,35 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Bookmark,
   BookOpen,
-  CheckCircle2,
+  Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   FileText,
+  Headphones,
+  Languages,
+  Layers,
+  Menu,
+  Moon,
   Pause,
   Play,
+  Plus,
+  Search,
   Share2,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
   Volume2,
-  ZoomIn,
-  ZoomOut,
+  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAudio } from '../context/AudioContext';
+import { JUZ_NAMES } from '../data/islamicContent';
 import { SEVEN_MANZILS } from '../data/manzils';
-import { getReciterById } from '../data/reciters';
+import { getReciterById, VERIFIED_RECITERS } from '../data/reciters';
 import {
   loadMushaf15Line,
   loadSurahTafsir,
@@ -28,9 +40,9 @@ import {
 } from '../services/quranData';
 import type {
   Mushaf15LineDataset,
-  MushafDisplayMode,
+  ReaderPaperTheme,
   TafsirEdition,
-  TranslationEdition,
+  UrduTranslationEdition,
 } from '../types';
 
 interface Props {
@@ -38,15 +50,21 @@ interface Props {
   onPageChange?: (page: number) => void;
 }
 
+type DrawerSection = 'navigate' | 'translations' | 'display' | 'bookmarks';
+
 export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
   const {
     meta,
     preferences,
     updatePreferences,
     lastRead,
+    readingGoal,
     markReadPosition,
     bookmarks,
     toggleBookmark,
+    addLabeledBookmark,
+    removeBookmark,
+    setQuranViewMode,
     navigateBack,
     showToast,
   } = useApp();
@@ -60,11 +78,17 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
     playSurah,
     togglePlayPause,
     reciterId,
+    changeReciter,
+    playbackRate,
+    setPlaybackRate,
+    repeatMode,
+    setRepeatMode,
   } = useAudio();
 
   const isUr = preferences.language === 'ur';
   const [dataset, setDataset] = useState<Mushaf15LineDataset | null>(null);
-  const [translationMap, setTranslationMap] = useState<Record<string, string[]> | null>(null);
+  const [urduMap, setUrduMap] = useState<Record<string, string[]> | null>(null);
+  const [englishMap, setEnglishMap] = useState<Record<string, string[]> | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -77,7 +101,18 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | 'none'>('none');
   const [selectedVerse, setSelectedVerse] = useState<{ s: number; a: number } | null>(null);
 
-  // Tafseer cache for Mode 3
+  // Full-screen immersive chrome visibility (tap Mushaf page to toggle distraction-free mode)
+  const [chromeHidden, setChromeHidden] = useState(false);
+
+  // Three-line Hamburger Reading Tools Drawer
+  const [toolsDrawerOpen, setToolsDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerSection>('navigate');
+  const [surahSearch, setSurahSearch] = useState('');
+  const [quickTranslateOpen, setQuickTranslateOpen] = useState(false);
+  const [bookmarkLabelInput, setBookmarkLabelInput] = useState('');
+  const [bookmarkDialogOpen, setBookmarkDialogOpen] = useState(false);
+
+  // Tafseer cache
   const [tafsirCache, setTafsirCache] = useState<
     Record<string, { ayahs: Record<string, string>; source: string; error?: string }>
   >({});
@@ -87,7 +122,7 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
-  // Sync external initialPage updates (e.g. Resume Reading or Page Jump)
+  // Sync external initialPage updates (Continue Reading, Surah/Para Jump, Bookmark Jump)
   useEffect(() => {
     if (initialPage && initialPage >= 1 && initialPage <= 604) {
       setPageNum(initialPage);
@@ -108,7 +143,9 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
       })
       .catch((err) => {
         if (!mounted) return;
-        setLoadError(err instanceof Error ? err.message : 'Failed to load 15-Line Madinah Mushaf dataset.');
+        setLoadError(
+          err instanceof Error ? err.message : 'Failed to load 15-Line Madinah Mushaf dataset.'
+        );
         setLoading(false);
       });
     return () => {
@@ -116,23 +153,41 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
     };
   }, []);
 
-  // Load translation whenever Urdu/Tafsir display mode is active
+  const showUrdu = Boolean(preferences.showUrduTranslation);
+  const showEnglish = Boolean(preferences.showEnglishTranslation);
+  const showTafsir = Boolean(preferences.showTafsir);
+  const urduEdition: UrduTranslationEdition = preferences.urduEdition || 'ur.jalandhry';
+
+  // Load Urdu translation whenever Urdu toggle or verse-share needs it
   useEffect(() => {
-    if (preferences.mushafDisplayMode === 'arabic-only') return;
+    if (!showUrdu && !selectedVerse) return;
     let mounted = true;
-    loadTranslation(preferences.translationEdition)
+    loadTranslation(urduEdition)
       .then((t) => {
-        if (mounted) setTranslationMap(t);
+        if (mounted) setUrduMap(t);
       })
       .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, [preferences.mushafDisplayMode, preferences.translationEdition]);
+  }, [showUrdu, urduEdition, selectedVerse]);
+
+  // Load English Sahih International whenever English toggle is active
+  useEffect(() => {
+    if (!showEnglish && !selectedVerse) return;
+    let mounted = true;
+    loadTranslation('en.sahih')
+      .then((t) => {
+        if (mounted) setEnglishMap(t);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [showEnglish, selectedVerse]);
 
   const pageData = dataset?.pages[String(pageNum)] || null;
 
-  // Unique verses appearing on the current page (in Mushaf order)
   const pageVerses = useMemo(() => {
     if (!pageData) return [];
     const seen = new Set<string>();
@@ -150,9 +205,9 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
     return list;
   }, [pageData]);
 
-  // Auto-load Tafseer for Surahs on the current page when in Arabic + Urdu + Tafseer mode
+  // Auto-load Tafseer when Tafseer toggle is enabled
   useEffect(() => {
-    if (preferences.mushafDisplayMode !== 'arabic-urdu-tafsir' || !pageData) return;
+    if (!showTafsir || !pageData) return;
     const surahsToFetch = pageData.surahs.filter(
       (sn) => !tafsirCache[`${preferences.tafsirEdition}:${sn}`]
     );
@@ -184,7 +239,7 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
     return () => {
       mounted = false;
     };
-  }, [preferences.mushafDisplayMode, preferences.tafsirEdition, pageData, tafsirCache]);
+  }, [showTafsir, preferences.tafsirEdition, pageData, tafsirCache]);
 
   const goToPage = useCallback(
     (target: number, dir: 'next' | 'prev' | 'none' = 'none') => {
@@ -193,6 +248,7 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
       setPageNum(clamped);
       setPageInput(String(clamped));
       setSelectedVerse(null);
+      setQuickTranslateOpen(false);
       onPageChange?.(clamped);
 
       const targetData = dataset?.pages[String(clamped)];
@@ -204,14 +260,20 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
           firstSeg?.a || 1,
           clamped,
           targetData.j,
-          false
+          true
         );
+      } else if (meta?.pages[clamped - 1]) {
+        const pm = meta.pages[clamped - 1];
+        markReadPosition(pm.startSurah, pm.startAyah, clamped, pm.juz, true);
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [dataset, markReadPosition, onPageChange]
+    [dataset, meta, markReadPosition, onPageChange]
   );
 
-  // Keyboard navigation (Left/Right arrows)
+  // Keyboard navigation (RTL Arabic Mushaf: Left arrow -> Next Page, Right arrow -> Prev Page)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -219,6 +281,12 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
         document.activeElement instanceof HTMLSelectElement ||
         document.activeElement instanceof HTMLTextAreaElement
       ) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        setToolsDrawerOpen(false);
+        setQuickTranslateOpen(false);
+        setBookmarkDialogOpen(false);
         return;
       }
       if (e.key === 'ArrowRight') {
@@ -259,35 +327,45 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
     (b) => b.kind === 'position' && b.refId === pageBookmarkRef
   );
 
-  const primarySurahNum = pageData?.surahs[0] || 1;
+  const primarySurahNum = pageData?.surahs[0] || meta?.pages[pageNum - 1]?.startSurah || 1;
   const primarySurahMeta = meta?.surahs[primarySurahNum - 1];
+  const currentJuz = pageData?.j || meta?.pages[pageNum - 1]?.juz || 1;
   const activeReciter = getReciterById(reciterId);
-  const activeTranslationInfo =
-    TRANSLATION_EDITIONS.find((e) => e.id === preferences.translationEdition) || TRANSLATION_EDITIONS[0];
+  const activeUrduInfo =
+    TRANSLATION_EDITIONS.find((e) => e.id === urduEdition) || TRANSLATION_EDITIONS[0];
   const activeTafsirInfo =
     TAFSIR_EDITIONS.find((e) => e.id === preferences.tafsirEdition) || TAFSIR_EDITIONS[0];
 
-  const handleTogglePageBookmark = () => {
-    const surahNames = (pageData?.surahs || [1])
+  const handleSaveLabeledPageBookmark = (customLabel?: string) => {
+    const surahNames = (pageData?.surahs || [primarySurahNum])
       .map((sn) => meta?.surahs[sn - 1]?.englishName || `Surah ${sn}`)
       .join(', ');
-    const added = toggleBookmark({
+    const cleanLabel = customLabel?.trim();
+    addLabeledBookmark({
       kind: 'position',
       surahNumber: primarySurahNum,
       ayahNumber: pageVerses[0]?.a || 1,
       refId: pageBookmarkRef,
-      title: `Mushaf Page ${pageNum} — ${surahNames}`,
-      note: `Para ${pageData?.j || 1} • Manzil ${pageData?.m || 1} • Ruku ${pageData?.r || 1}`,
+      title: cleanLabel ? `${cleanLabel} — Page ${pageNum}` : `Mushaf Page ${pageNum} — ${surahNames}`,
+      note: `${surahNames} • Para ${currentJuz} • Manzil ${pageData?.m || 1}`,
     });
+    setBookmarkLabelInput('');
+    setBookmarkDialogOpen(false);
     showToast(
-      added
-        ? isUr
-          ? `صفحہ ${pageNum} بک مارک ہو گیا`
-          : `Bookmarked Mushaf Page ${pageNum}`
-        : isUr
-        ? `صفحہ ${pageNum} بک مارک سے ہٹا دیا گیا`
-        : `Removed bookmark for Page ${pageNum}`
+      isUr
+        ? `صفحہ ${pageNum} بک مارک میں محفوظ ہو گیا`
+        : `Saved bookmark for Page ${pageNum}${cleanLabel ? ` ("${cleanLabel}")` : ''}.`
     );
+  };
+
+  const handleQuickTogglePageBookmark = () => {
+    if (isPageBookmarked) {
+      const existing = bookmarks.find((b) => b.kind === 'position' && b.refId === pageBookmarkRef);
+      if (existing) removeBookmark(existing.id);
+      showToast(isUr ? `صفحہ ${pageNum} بک مارک سے ہٹا دیا گیا` : `Removed bookmark for Page ${pageNum}`);
+    } else {
+      handleSaveLabeledPageBookmark();
+    }
   };
 
   const handleToggleVerseBookmark = (s: number, a: number) => {
@@ -299,7 +377,7 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
       ayahNumber: a,
       refId,
       title: `${sMeta?.englishName || `Surah ${s}`} ${refId}`,
-      note: `Mushaf Page ${pageNum} • Para ${pageData?.j || 1}`,
+      note: `Mushaf Page ${pageNum} • Para ${currentJuz}`,
     });
     showToast(
       added
@@ -314,8 +392,11 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
 
   const handleSharePageVerse = async (s: number, a: number) => {
     const sMeta = meta?.surahs[s - 1];
-    const tr = translationMap?.[String(s)]?.[a - 1] || '';
-    const text = `Holy Quran — ${sMeta?.englishName || `Surah ${s}`} (${s}:${a}), Mushaf Page ${pageNum}\n${tr ? `\n${tr}\n— ${activeTranslationInfo.nameEn}\n` : ''}Shared via نورِ تلاوت | Noor-e-Tilawat`;
+    const ur = urduMap?.[String(s)]?.[a - 1] || '';
+    const en = englishMap?.[String(s)]?.[a - 1] || '';
+    const text = `Holy Quran — ${sMeta?.englishName || `Surah ${s}`} (${s}:${a}), Mushaf Page ${pageNum}\n${
+      ur ? `\n${ur}\n— ${activeUrduInfo.nameEn}\n` : ''
+    }${en ? `\n${en}\n— Sahih International\n` : ''}\nShared via نورِ تلاوت | Noor-e-Tilawat`;
     try {
       if (navigator.share) {
         await navigator.share({ title: `Quran ${s}:${a}`, text });
@@ -328,597 +409,1450 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
     }
   };
 
+  const setTranslationPreset = (ur: boolean, en: boolean) => {
+    const displayMode =
+      ur && en
+        ? 'arabic-urdu-en'
+        : ur
+        ? 'arabic-urdu'
+        : en
+        ? 'arabic-en'
+        : 'arabic-only';
+    updatePreferences({
+      showUrduTranslation: ur,
+      showEnglishTranslation: en,
+      mushafDisplayMode: displayMode,
+    });
+  };
+
+  const filteredSurahs = useMemo(() => {
+    if (!meta) return [];
+    const q = surahSearch.trim().toLowerCase();
+    if (!q) return meta.surahs;
+    return meta.surahs.filter(
+      (s) =>
+        String(s.number) === q ||
+        s.englishName.toLowerCase().includes(q) ||
+        s.englishNameTranslation.toLowerCase().includes(q) ||
+        s.name.includes(surahSearch.trim())
+    );
+  }, [meta, surahSearch]);
+
   const isOpeningDoubleFrame = pageNum === 1 || pageNum === 2;
   const zoom = preferences.mushafZoom || 1;
+  const readerTheme: ReaderPaperTheme =
+    preferences.theme === 'night'
+      ? 'night-emerald'
+      : preferences.readerTheme || 'mushaf-ivory';
+  const brightness = Math.max(0.55, Math.min(1, preferences.readerBrightness ?? 1));
+  const arabicLineHeight = preferences.arabicLineHeight || 2.15;
+  const isCurrentSurahPlaying = isPlaying && playingSurah === primarySurahNum;
+  const translationBadgeCount = (showUrdu ? 1 : 0) + (showEnglish ? 1 : 0);
+  const readingPct = Math.round((pageNum / 604) * 100);
 
   return (
-    <div id="madinah-mushaf-container" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* MUSHAF CONTROL TOOLBAR */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px' }}>
-        {/* Row 1: Back, 3 Reading Modes, Zoom & Bookmark Page */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <button id="btn-mushaf-back" className="btn btn-sm" onClick={navigateBack}>
-            <ArrowLeft size={15} /> {isUr ? 'واپس' : 'Back'}
-          </button>
+    <div
+      id="madinah-mushaf-container"
+      className={`immersive-mushaf-root theme-${readerTheme}`}
+    >
+      {/* Software Brightness Dimmer Overlay (non-blocking pointer-events: none) */}
+      {brightness < 0.99 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: `rgba(0, 0, 0, ${(1 - brightness).toFixed(2)})`,
+            pointerEvents: 'none',
+            zIndex: 45,
+          }}
+        />
+      )}
 
-          {/* 3 Authentic Reading Modes */}
-          <div className="segmented" role="tablist" aria-label="Mushaf Reading Mode">
-            {(
-              [
-                { id: 'arabic-only', en: 'Arabic Mushaf', ur: 'صرف عربی مصحف' },
-                { id: 'arabic-urdu', en: 'Mushaf + Urdu', ur: 'مصحف + اردو ترجمہ' },
-                { id: 'arabic-urdu-tafsir', en: 'Mushaf + Urdu + Tafseer', ur: 'مصحف + ترجمہ + تفسیر' },
-              ] as Array<{ id: MushafDisplayMode; en: string; ur: string }>
-            ).map((mode) => (
-              <button
-                key={mode.id}
-                id={`btn-mushaf-mode-${mode.id}`}
-                className={`segmented-btn ${preferences.mushafDisplayMode === mode.id ? 'active' : ''}`}
-                onClick={() => updatePreferences({ mushafDisplayMode: mode.id })}
-              >
-                {isUr ? mode.ur : mode.en}
-              </button>
-            ))}
-          </div>
+      {/* MINIMAL FULL-SCREEN TOP HEADER */}
+      <header
+        id="mushaf-minimal-header"
+        className={`mushaf-immersive-header ${chromeHidden ? 'is-hidden' : ''}`}
+      >
+        <button
+          id="btn-mushaf-back"
+          className="mushaf-hdr-btn"
+          onClick={navigateBack}
+          aria-label="Back"
+          title="Back"
+        >
+          <ArrowLeft size={19} />
+        </button>
 
-          {/* Zoom + Bookmark + Play */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              id="btn-mushaf-zoom-out"
-              className="icon-btn"
-              style={{ width: 32, height: 32 }}
-              onClick={() =>
-                updatePreferences({ mushafZoom: Math.max(0.8, Number((zoom - 0.1).toFixed(2))) })
-              }
-              aria-label="Zoom out Mushaf"
-              title="Zoom Out"
-            >
-              <ZoomOut size={15} />
-            </button>
-            <span
-              id="mushaf-zoom-label"
-              style={{ fontSize: '0.78rem', fontWeight: 700, minWidth: 42, textAlign: 'center' }}
-            >
-              {Math.round(zoom * 100)}%
+        <button
+          id="btn-mushaf-header-jump"
+          className="mushaf-hdr-title"
+          onClick={() => {
+            setDrawerTab('navigate');
+            setToolsDrawerOpen(true);
+          }}
+          title="Jump to Surah, Para, or Page"
+        >
+          <div className="mushaf-hdr-surah">
+            <span className="font-quran-ui" dir="rtl">
+              {primarySurahMeta?.name || `سورة ${primarySurahNum}`}
             </span>
+            <span className="mushaf-hdr-sep">•</span>
+            <span>{primarySurahMeta?.englishName || `Surah ${primarySurahNum}`}</span>
+          </div>
+          <div className="mushaf-hdr-meta">
+            <span>{isUr ? `پارہ ${currentJuz}` : `Para ${currentJuz}`}</span>
+            <span>•</span>
+            <span id="mushaf-page-indicator">
+              {isUr ? `صفحہ ${pageNum} / ۶۰۴` : `Page ${pageNum} / 604`}
+            </span>
+          </div>
+        </button>
+
+        <button
+          id="btn-mushaf-menu"
+          className="mushaf-hdr-btn"
+          onClick={() => setToolsDrawerOpen(true)}
+          aria-label="Open Quran reading tools and navigation menu"
+          title="Menu & Reading Tools"
+        >
+          <Menu size={20} />
+        </button>
+      </header>
+
+      {/* FULL-SCREEN MUSHAF READING STAGE */}
+      <div
+        className={`mushaf-immersive-stage ${chromeHidden ? 'chrome-hidden' : ''}`}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {loading ? (
+          <div className="mushaf-loading-box">
+            <div className="font-quran-ui" style={{ fontSize: '1.6rem', color: 'var(--gold-500)' }}>
+              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            </div>
+            <div style={{ fontSize: '0.86rem', opacity: 0.8 }}>
+              {isUr ? '۱۵ سطری مدنی مصحف لوڈ ہو رہا ہے...' : 'Opening 15-Line Madani Mushaf...'}
+            </div>
+          </div>
+        ) : loadError || !pageData ? (
+          <div className="card" style={{ margin: 16, textAlign: 'center', padding: 28 }}>
+            <div style={{ fontWeight: 700, color: 'var(--danger)' }}>
+              {loadError || `Unable to render Mushaf page ${pageNum}.`}
+            </div>
             <button
-              id="btn-mushaf-zoom-in"
+              className="btn btn-primary"
+              style={{ marginTop: 12 }}
+              onClick={() => goToPage(1)}
+            >
+              Return to Page 1
+            </button>
+          </div>
+        ) : (
+          <div className="mushaf-stage-inner">
+            {/* AUTHENTIC PRINTED MADINAH MUSHAF PAGE */}
+            <article
+              id="mushaf-page-frame"
+              key={pageNum}
+              className={`mushaf-book-frame mushaf-paper-${readerTheme} ${
+                isOpeningDoubleFrame ? 'mushaf-opening-frame' : ''
+              } ${
+                turnDir === 'next'
+                  ? 'mushaf-turn-next'
+                  : turnDir === 'prev'
+                  ? 'mushaf-turn-prev'
+                  : ''
+              }`}
+              onClick={(e) => {
+                // Only toggle distraction-free mode if user tapped open space (not a verse/button)
+                if ((e.target as HTMLElement).closest('button, .mushaf-verse-seg, a')) return;
+                setChromeHidden((h) => !h);
+                setQuickTranslateOpen(false);
+              }}
+            >
+              {/* Subtle Illuminated Page Ribbon */}
+              <div className="mushaf-page-header" dir="rtl">
+                <div className="mushaf-hdr-pill">
+                  <span className="font-quran-ui">الجزء {toArabicIndicDigits(pageData.j)}</span>
+                </div>
+
+                <div className="mushaf-hdr-center">
+                  <span className="font-quran-ui">
+                    {pageData.surahs
+                      .map((sn) => meta?.surahs[sn - 1]?.name || `سورة ${sn}`)
+                      .join(' • ')}
+                  </span>
+                </div>
+
+                <div className="mushaf-hdr-pill">
+                  <span>
+                    {isUr
+                      ? `منزل ${pageData.m} • رکوع ${pageData.r}`
+                      : `M${pageData.m} • R${pageData.r}`}
+                  </span>
+                </div>
+              </div>
+
+              {/* 15-LINE MADINAH SCRIPT BODY */}
+              <div
+                className="mushaf-lines-body"
+                dir="rtl"
+                lang="ar"
+                style={{
+                  fontSize: `min(calc(5.4vw * ${zoom.toFixed(2)}), ${Math.round((preferences.arabicFontSize || 28) * zoom)}px)`,
+                  lineHeight: arabicLineHeight,
+                }}
+              >
+                {pageData.lines.map((entry, idx) => {
+                  if (entry.type === 'surah_header') {
+                    const sMeta = meta?.surahs[entry.s - 1];
+                    return (
+                      <div key={`sh-${entry.s}-${idx}`} className="mushaf-surah-ornament">
+                        <div className="mushaf-surah-ornament-inner">
+                          <span className="mushaf-surah-meta-side">
+                            {sMeta?.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
+                          </span>
+                          <span className="mushaf-surah-name font-quran-ui">
+                            {sMeta?.name || `سورة ${entry.s}`}
+                          </span>
+                          <span className="mushaf-surah-meta-side">
+                            آياتها {toArabicIndicDigits(sMeta?.ayahCount || 0)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (entry.type === 'bismillah') {
+                    return (
+                      <div key={`bsm-${entry.s}-${idx}`} className="mushaf-bismillah-line font-quran">
+                        بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={`ln-${entry.n}-${idx}`}
+                      className={`mushaf-script-line ${isOpeningDoubleFrame ? 'centered-line' : ''}`}
+                      data-line-number={entry.n}
+                    >
+                      {entry.segs.map((seg, sIdx) => {
+                        const isSelected =
+                          selectedVerse?.s === seg.s && selectedVerse?.a === seg.a;
+                        const isCurrentlyPlaying =
+                          isPlaying &&
+                          playingSurah === seg.s &&
+                          (playbackMode === 'surah' || playingAyah === seg.a);
+                        const isBookmarkedVerse = bookmarks.some(
+                          (b) => b.kind === 'ayah' && b.refId === `${seg.s}:${seg.a}`
+                        );
+
+                        return (
+                          <span
+                            key={`${seg.s}:${seg.a}:${sIdx}`}
+                            className={`mushaf-verse-seg font-quran ${
+                              seg.e ? 'is-end-marker' : ''
+                            } ${isSelected ? 'is-selected' : ''} ${
+                              isCurrentlyPlaying ? 'is-playing' : ''
+                            } ${isBookmarkedVerse && seg.e ? 'is-bookmarked' : ''}`}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setSelectedVerse(
+                                isSelected ? null : { s: seg.s, a: seg.a }
+                              );
+                              markReadPosition(seg.s, seg.a, pageNum, pageData.j, true);
+                            }}
+                            title={`${meta?.surahs[seg.s - 1]?.englishName || `Surah ${seg.s}`} ${seg.s}:${seg.a}`}
+                          >
+                            {seg.e ? (
+                              <span className="mushaf-ayah-medallion">
+                                ﴿{toArabicIndicDigits(seg.a)}﴾
+                              </span>
+                            ) : (
+                              `${seg.t} `
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Page Footer Medallion */}
+              <div className="mushaf-page-footer">
+                <span className="mushaf-footer-meta">
+                  {isUr ? `پارہ ${pageData.j}` : `Para ${pageData.j}`}
+                </span>
+                <span className="mushaf-page-medallion">
+                  <span className="font-quran-ui">{toArabicIndicDigits(pageData.p)}</span>
+                  <span style={{ fontSize: '0.68rem', opacity: 0.75 }}>/ {pageData.p}</span>
+                </span>
+                <span className="mushaf-footer-meta">
+                  {isUr ? `آیات ${pageData.vCount}` : `${pageData.vCount} Ayahs`}
+                </span>
+              </div>
+            </article>
+
+            {/* FLOATING SELECTED VERSE QUICK ACTION BAR */}
+            {selectedVerse && (
+              <div
+                id="mushaf-selected-verse-bar"
+                className="card"
+                style={{
+                  marginTop: 10,
+                  padding: '10px 12px',
+                  borderColor: 'rgba(212,175,55,0.55)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.84rem' }}>
+                    {meta?.surahs[selectedVerse.s - 1]?.englishName || `Surah ${selectedVerse.s}`} —{' '}
+                    {selectedVerse.s}:{selectedVerse.a}
+                  </strong>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        if (
+                          isPlaying &&
+                          playbackMode === 'ayah' &&
+                          playingSurah === selectedVerse.s &&
+                          playingAyah === selectedVerse.a
+                        ) {
+                          togglePlayPause();
+                        } else {
+                          playAyah(selectedVerse.s, selectedVerse.a);
+                        }
+                      }}
+                    >
+                      {isPlaying &&
+                      playbackMode === 'ayah' &&
+                      playingSurah === selectedVerse.s &&
+                      playingAyah === selectedVerse.a ? (
+                        <Pause size={13} />
+                      ) : (
+                        <Play size={13} />
+                      )}
+                      <span>{isUr ? 'آیت سنیں' : 'Play Ayah'}</span>
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => handleToggleVerseBookmark(selectedVerse.s, selectedVerse.a)}
+                    >
+                      <Bookmark size={13} />
+                      <span>{isUr ? 'بک مارک' : 'Bookmark'}</span>
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => handleSharePageVerse(selectedVerse.s, selectedVerse.a)}
+                    >
+                      <Share2 size={13} />
+                      <span>{isUr ? 'شیئر' : 'Share'}</span>
+                    </button>
+                    <button
+                      className="icon-btn"
+                      style={{ width: 30, height: 30 }}
+                      onClick={() => setSelectedVerse(null)}
+                      aria-label="Close verse actions"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+                {urduMap?.[String(selectedVerse.s)]?.[selectedVerse.a - 1] && (
+                  <p
+                    className="font-urdu"
+                    dir="rtl"
+                    style={{
+                      margin: '8px 0 0',
+                      fontSize: '0.96rem',
+                      lineHeight: 2.05,
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {urduMap[String(selectedVerse.s)][selectedVerse.a - 1]}
+                  </p>
+                )}
+                {englishMap?.[String(selectedVerse.s)]?.[selectedVerse.a - 1] && (
+                  <p
+                    dir="ltr"
+                    style={{
+                      margin: '6px 0 0',
+                      fontSize: '0.84rem',
+                      lineHeight: 1.6,
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    {englishMap[String(selectedVerse.s)][selectedVerse.a - 1]}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* ALIGNED AYAH-BY-AYAH TRANSLATION & TAFSEER SECTION (when Urdu, English, or Tafseer toggled ON) */}
+            {(showUrdu || showEnglish || showTafsir) && (
+              <section
+                id="mushaf-translation-panel"
+                className="card"
+                style={{
+                  marginTop: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  padding: '14px 14px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                      {showUrdu && showEnglish
+                        ? isUr
+                          ? `اردو اور انگریزی ترجمہ — صفحہ ${pageNum}`
+                          : `Urdu & English Translations — Page ${pageNum}`
+                        : showUrdu
+                        ? isUr
+                          ? `اردو ترجمہ — صفحہ ${pageNum}`
+                          : `Urdu Translation — Page ${pageNum}`
+                        : showEnglish
+                        ? isUr
+                          ? `انگریزی ترجمہ — صفحہ ${pageNum}`
+                          : `English Translation — Page ${pageNum}`
+                        : `Tafseer — Page ${pageNum}`}
+                    </div>
+                    <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                      {showUrdu ? activeUrduInfo.nameEn : ''}
+                      {showUrdu && showEnglish ? ' • ' : ''}
+                      {showEnglish ? 'Sahih International (English)' : ''}
+                      {showTafsir ? ` • ${activeTafsirInfo.nameEn}` : ''}
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setDrawerTab('translations');
+                      setToolsDrawerOpen(true);
+                    }}
+                  >
+                    <Languages size={13} />
+                    <span>{isUr ? 'ترجمہ تبدیل' : 'Editions'}</span>
+                  </button>
+                </div>
+
+                {showTafsir && tafsirLoading && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    {isUr ? 'تفسیر لوڈ ہو رہی ہے...' : 'Loading Tafseer for this page...'}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {pageVerses.map(({ s, a }) => {
+                    const sMeta = meta?.surahs[s - 1];
+                    const urText = urduMap?.[String(s)]?.[a - 1] || '';
+                    const enText = englishMap?.[String(s)]?.[a - 1] || '';
+                    const tafsirBucket = tafsirCache[`${preferences.tafsirEdition}:${s}`];
+                    const tafsirText = tafsirBucket?.ayahs[String(a)];
+
+                    return (
+                      <div
+                        key={`tr-${s}:${a}`}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          background: 'var(--bg-soft)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            marginBottom: 6,
+                          }}
+                        >
+                          <span className="pill gold" style={{ fontSize: '0.7rem' }}>
+                            {sMeta?.englishName || `Surah ${s}`} {s}:{a}
+                          </span>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            <button
+                              className="icon-btn"
+                              style={{ width: 28, height: 28 }}
+                              onClick={() => playAyah(s, a)}
+                              title={`Listen to ${s}:${a}`}
+                              aria-label={`Listen to ${s}:${a}`}
+                            >
+                              <Volume2 size={13} />
+                            </button>
+                            <button
+                              className="icon-btn"
+                              style={{ width: 28, height: 28 }}
+                              onClick={() => handleToggleVerseBookmark(s, a)}
+                              title={`Bookmark ${s}:${a}`}
+                              aria-label={`Bookmark ${s}:${a}`}
+                            >
+                              <Bookmark size={13} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {showUrdu && (
+                          <p
+                            className="font-urdu"
+                            dir="rtl"
+                            style={{
+                              margin: 0,
+                              fontSize: `${preferences.urduFontSize}px`,
+                              lineHeight: 2.1,
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            {urText || 'اردو ترجمہ لوڈ ہو رہا ہے...'}
+                          </p>
+                        )}
+
+                        {showEnglish && (
+                          <p
+                            dir="ltr"
+                            style={{
+                              margin: showUrdu ? '8px 0 0' : 0,
+                              paddingTop: showUrdu ? 8 : 0,
+                              borderTop: showUrdu ? '1px dashed var(--border-subtle)' : 'none',
+                              fontSize: '0.9rem',
+                              lineHeight: 1.65,
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            {enText || 'Loading English translation...'}
+                          </p>
+                        )}
+
+                        {showTafsir && (
+                          <div
+                            style={{
+                              marginTop: 8,
+                              paddingTop: 8,
+                              borderTop: '1px dashed var(--border-subtle)',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                color: 'var(--gold-600)',
+                                marginBottom: 4,
+                              }}
+                            >
+                              <FileText size={12} />
+                              <span>{activeTafsirInfo.nameEn}</span>
+                            </div>
+                            {tafsirBucket?.error ? (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                                {tafsirBucket.error}
+                              </div>
+                            ) : tafsirText ? (
+                              <p
+                                className={activeTafsirInfo.rtl ? 'font-urdu' : ''}
+                                dir={activeTafsirInfo.rtl ? 'rtl' : 'ltr'}
+                                style={{
+                                  margin: 0,
+                                  fontSize: activeTafsirInfo.rtl ? '0.94rem' : '0.84rem',
+                                  lineHeight: activeTafsirInfo.rtl ? 2.05 : 1.65,
+                                  color: 'var(--text-secondary)',
+                                  whiteSpace: 'pre-line',
+                                }}
+                              >
+                                {tafsirText}
+                              </p>
+                            ) : (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                                {isUr ? 'تفسیر دستیاب نہیں یا لوڈ ہو رہی ہے۔' : 'Tafseer note unavailable for this ayah.'}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* QUICK TRANSLATION POPOVER ABOVE BOTTOM BAR */}
+      {quickTranslateOpen && !chromeHidden && (
+        <div
+          id="mushaf-quick-translate-popover"
+          className="mushaf-quick-popover"
+          role="dialog"
+          aria-label="Translation Options"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <strong style={{ fontSize: '0.84rem' }}>
+              {isUr ? 'ترجمہ اور تفسیر' : 'Translations & Tafseer'}
+            </strong>
+            <button
               className="icon-btn"
-              style={{ width: 32, height: 32 }}
-              onClick={() =>
-                updatePreferences({ mushafZoom: Math.min(1.4, Number((zoom + 0.1).toFixed(2))) })
-              }
-              aria-label="Zoom in Mushaf"
-              title="Zoom In"
+              style={{ width: 26, height: 26 }}
+              onClick={() => setQuickTranslateOpen(false)}
+              aria-label="Close translation options"
             >
-              <ZoomIn size={15} />
+              <X size={14} />
             </button>
-
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button
-              id="btn-mushaf-bookmark-page"
-              className={`btn btn-sm ${isPageBookmarked ? 'btn-gold' : ''}`}
-              onClick={handleTogglePageBookmark}
-              title="Bookmark this Mushaf Page"
+              id="btn-tr-arabic-only"
+              className={`btn btn-sm ${!showUrdu && !showEnglish ? 'btn-primary' : ''}`}
+              onClick={() => setTranslationPreset(false, false)}
             >
-              <Bookmark size={14} fill={isPageBookmarked ? 'currentColor' : 'none'} />
-              <span>{isPageBookmarked ? (isUr ? 'محفوظ' : 'Saved') : isUr ? 'صفحہ محفوظ' : 'Save Page'}</span>
+              {isUr ? 'صرف عربی' : 'Arabic Only'}
             </button>
-
             <button
-              id="btn-mushaf-play-page"
-              className="btn btn-sm btn-primary"
-              onClick={() => playSurah(primarySurahNum)}
-              title={`Play ${primarySurahMeta?.englishName || `Surah ${primarySurahNum}`} (${activeReciter.name})`}
+              id="btn-tr-arabic-urdu"
+              className={`btn btn-sm ${showUrdu && !showEnglish ? 'btn-primary' : ''}`}
+              onClick={() => setTranslationPreset(true, false)}
             >
-              <Volume2 size={14} />
-              <span>{isUr ? 'تلاوت' : 'Listen'}</span>
+              {isUr ? 'عربی + اردو' : 'Arabic + Urdu'}
             </button>
+            <button
+              id="btn-tr-arabic-en"
+              className={`btn btn-sm ${!showUrdu && showEnglish ? 'btn-primary' : ''}`}
+              onClick={() => setTranslationPreset(false, true)}
+            >
+              {isUr ? 'عربی + انگریزی' : 'Arabic + English'}
+            </button>
+            <button
+              id="btn-tr-arabic-urdu-en"
+              className={`btn btn-sm ${showUrdu && showEnglish ? 'btn-primary' : ''}`}
+              onClick={() => setTranslationPreset(true, true)}
+            >
+              {isUr ? 'عربی + اردو + EN' : 'Arabic + UR + EN'}
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.78rem', cursor: 'pointer' }}>
+              <input
+                id="toggle-urdu-tr"
+                type="checkbox"
+                checked={showUrdu}
+                onChange={(e) => setTranslationPreset(e.target.checked, showEnglish)}
+              />
+              <span>{isUr ? 'اردو ترجمہ' : 'Urdu'}</span>
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.78rem', cursor: 'pointer' }}>
+              <input
+                id="toggle-english-tr"
+                type="checkbox"
+                checked={showEnglish}
+                onChange={(e) => setTranslationPreset(showUrdu, e.target.checked)}
+              />
+              <span>{isUr ? 'انگریزی ترجمہ' : 'English'}</span>
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.78rem', cursor: 'pointer' }}>
+              <input
+                id="toggle-tafsir-tr"
+                type="checkbox"
+                checked={showTafsir}
+                onChange={(e) => updatePreferences({ showTafsir: e.target.checked })}
+              />
+              <span>{isUr ? 'تفسیر' : 'Tafseer'}</span>
+            </label>
           </div>
         </div>
+      )}
 
-        {/* Row 2: Page / Surah / Para / Manzil Quick Navigation */}
+      {/* CUSTOM BOOKMARK LABEL DIALOG */}
+      {bookmarkDialogOpen && (
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-            gap: 8,
-            alignItems: 'center',
-          }}
+          className="mushaf-quick-popover"
+          id="mushaf-bookmark-dialog"
+          role="dialog"
+          aria-label="Save Labeled Bookmark"
         >
-          {/* Jump to Page */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <strong style={{ fontSize: '0.84rem' }}>
+              {isUr ? `صفحہ ${pageNum} بک مارک کریں` : `Bookmark Page ${pageNum}`}
+            </strong>
+            <button
+              className="icon-btn"
+              style={{ width: 26, height: 26 }}
+              onClick={() => setBookmarkDialogOpen(false)}
+              aria-label="Close bookmark dialog"
+            >
+              <X size={14} />
+            </button>
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const parsed = Number(pageInput);
-              if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 604) {
-                goToPage(parsed, parsed > pageNum ? 'next' : 'prev');
-              }
+              handleSaveLabeledPageBookmark(bookmarkLabelInput);
             }}
-            style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+            style={{ display: 'flex', gap: 6 }}
           >
             <input
-              id="input-mushaf-page"
-              type="number"
-              min={1}
-              max={604}
+              id="input-bookmark-label"
               className="input"
-              style={{ padding: '7px 10px', fontSize: '0.84rem' }}
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              aria-label="Mushaf Page Number (1-604)"
-              placeholder="Page 1–604"
+              style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+              placeholder={isUr ? 'اختیاری لیبل (مثلاً: رمضان ختم)' : 'Optional label (e.g. Ramadan Khatam)'}
+              value={bookmarkLabelInput}
+              onChange={(e) => setBookmarkLabelInput(e.target.value)}
             />
-            <button id="btn-mushaf-go-page" type="submit" className="btn btn-sm btn-primary">
-              Go
+            <button id="btn-confirm-bookmark" type="submit" className="btn btn-sm btn-primary">
+              <Check size={14} /> {isUr ? 'محفوظ' : 'Save'}
             </button>
           </form>
-
-          {/* Jump to Surah */}
-          {meta && (
-            <select
-              id="select-mushaf-surah"
-              className="select"
-              style={{ padding: '7px 10px', fontSize: '0.83rem' }}
-              value={primarySurahNum}
-              onChange={(e) => {
-                const sn = Number(e.target.value);
-                const sMeta = meta.surahs[sn - 1];
-                if (sMeta) goToPage(sMeta.startPage, 'none');
-              }}
-              aria-label="Jump to Surah in Mushaf"
-            >
-              {meta.surahs.map((s) => (
-                <option key={s.number} value={s.number}>
-                  {s.number}. {s.englishName} (p.{s.startPage})
-                </option>
-              ))}
-            </select>
-          )}
-
-          {/* Jump to Para / Juz */}
-          {meta && (
-            <select
-              id="select-mushaf-juz"
-              className="select"
-              style={{ padding: '7px 10px', fontSize: '0.83rem' }}
-              value={pageData?.j || 1}
-              onChange={(e) => {
-                const jn = Number(e.target.value);
-                const jMeta = meta.juzs[jn - 1];
-                if (jMeta) goToPage(jMeta.startPage, 'none');
-              }}
-              aria-label="Jump to Para in Mushaf"
-            >
-              {meta.juzs.map((j) => (
-                <option key={j.juz} value={j.juz}>
-                  {isUr ? `پارہ ${j.juz} (صفحہ ${j.startPage})` : `Para / Juz ${j.juz} (p.${j.startPage})`}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {/* Jump to Manzil */}
-          {meta && (
-            <select
-              id="select-mushaf-manzil"
-              className="select"
-              style={{ padding: '7px 10px', fontSize: '0.83rem' }}
-              value={pageData?.m || 1}
-              onChange={(e) => {
-                const mn = Number(e.target.value);
-                const mInfo = SEVEN_MANZILS[mn - 1];
-                const sMeta = mInfo ? meta.surahs[mInfo.startSurah - 1] : null;
-                if (sMeta) goToPage(sMeta.startPage, 'none');
-              }}
-              aria-label="Jump to Manzil in Mushaf"
-            >
-              {SEVEN_MANZILS.map((m) => (
-                <option key={m.manzil} value={m.manzil}>
-                  {isUr ? `منزل ${m.manzil}` : `Manzil ${m.manzil}`} ({m.startSurah}–{m.endSurah})
-                </option>
-              ))}
-            </select>
-          )}
         </div>
-      </div>
+      )}
 
-      {/* PREV / NEXT MUSHAF PAGE BAR */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      {/* COMPACT BOTTOM READING TOOLBAR */}
+      <footer
+        id="mushaf-bottom-toolbar"
+        className={`mushaf-immersive-toolbar ${chromeHidden ? 'is-hidden' : ''}`}
+      >
         <button
-          id="btn-mushaf-prev-page"
-          className="btn btn-sm"
+          id="btn-mushaf-prev"
+          className="mushaf-tb-btn"
           disabled={pageNum <= 1}
           onClick={() => goToPage(pageNum - 1, 'prev')}
+          aria-label="Previous Mushaf Page"
         >
-          <ChevronLeft size={16} />
-          <span>{isUr ? `پچھلا صفحہ (${Math.max(1, pageNum - 1)})` : `Previous Page (${Math.max(1, pageNum - 1)})`}</span>
+          <ChevronRight size={18} />
+          <span>{isUr ? 'پچھلا' : 'Prev'}</span>
         </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <span className="status-pill gold">
-            <BookOpen size={13} /> Page {pageNum} / 604
-          </span>
-          {pageData && (
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              Para {pageData.j} • Manzil {pageData.m} • Ruku {pageData.r} • KFGQPC 15-Line
-            </span>
-          )}
-        </div>
 
         <button
-          id="btn-mushaf-next-page"
-          className="btn btn-sm btn-primary"
+          id="btn-mushaf-bookmark-page"
+          className={`mushaf-tb-btn ${isPageBookmarked ? 'is-active' : ''}`}
+          onClick={handleQuickTogglePageBookmark}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setBookmarkDialogOpen(true);
+          }}
+          aria-label="Bookmark this page"
+        >
+          <Bookmark size={17} fill={isPageBookmarked ? 'currentColor' : 'none'} />
+          <span>{isPageBookmarked ? (isUr ? 'محفوظ' : 'Saved') : isUr ? 'بک مارک' : 'Bookmark'}</span>
+        </button>
+
+        <button
+          id="btn-mushaf-play-page"
+          className={`mushaf-tb-btn ${isCurrentSurahPlaying ? 'is-active' : ''}`}
+          onClick={() => {
+            if (isCurrentSurahPlaying) {
+              togglePlayPause();
+            } else {
+              playSurah(primarySurahNum);
+            }
+          }}
+          aria-label="Listen to Quran recitation"
+        >
+          {isCurrentSurahPlaying ? <Pause size={17} /> : <Volume2 size={17} />}
+          <span>{isCurrentSurahPlaying ? (isUr ? 'وقفہ' : 'Pause') : isUr ? 'تلاوت' : 'Listen'}</span>
+        </button>
+
+        <button
+          id="btn-mushaf-translate"
+          className={`mushaf-tb-btn ${translationBadgeCount > 0 || showTafsir ? 'is-active' : ''}`}
+          onClick={() => {
+            setBookmarkDialogOpen(false);
+            setQuickTranslateOpen((o) => !o);
+          }}
+          aria-label="Translation settings"
+        >
+          <Languages size={17} />
+          <span>
+            {showUrdu && showEnglish
+              ? 'UR+EN'
+              : showUrdu
+              ? isUr
+                ? 'اردو'
+                : 'Urdu'
+              : showEnglish
+              ? 'EN'
+              : isUr
+              ? 'ترجمہ'
+              : 'Translate'}
+          </span>
+        </button>
+
+        <button
+          id="btn-mushaf-next"
+          className="mushaf-tb-btn"
           disabled={pageNum >= 604}
           onClick={() => goToPage(pageNum + 1, 'next')}
+          aria-label="Next Mushaf Page"
         >
-          <span>{isUr ? `اگلا صفحہ (${Math.min(604, pageNum + 1)})` : `Next Page (${Math.min(604, pageNum + 1)})`}</span>
-          <ChevronRight size={16} />
+          <ChevronLeft size={18} />
+          <span>{isUr ? 'اگلا' : 'Next'}</span>
         </button>
-      </div>
+      </footer>
 
-      {/* AUTHENTIC FULL-PAGE 15-LINE MADINAH MUSHAF SHEET */}
-      {loading ? (
-        <div className="madinah-page-outer" style={{ textAlign: 'center', padding: '64px 24px' }}>
-          <div className="font-arabic" style={{ fontSize: '1.6rem', color: 'var(--gold-500)', marginBottom: 8 }}>
-            بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-          </div>
-          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            Loading verified King Fahd 15-Line Madinah Mushaf (604 pages)...
-          </p>
-        </div>
-      ) : loadError || !pageData ? (
-        <div className="card" style={{ padding: 28, textAlign: 'center', color: '#dc2626' }}>
-          {loadError || 'Unable to render Mushaf page.'}
-        </div>
-      ) : (
-        <article
-          id="madinah-mushaf-sheet"
-          key={`page-${pageNum}`}
-          className={`madinah-page-outer ${turnDir === 'next' ? 'page-turn-next' : turnDir === 'prev' ? 'page-turn-prev' : ''}`}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          aria-label={`Madinah Mushaf Page ${pageNum}`}
+      {/* FLOATING RESTORE CHROME CHIP WHEN IN PURE IMMERSIVE MODE */}
+      {chromeHidden && (
+        <button
+          id="btn-mushaf-exit-immersive"
+          className="mushaf-restore-chip"
+          onClick={() => setChromeHidden(false)}
+          aria-label="Show reading controls"
         >
-          {/* Ornamental Corner Medallions */}
-          <span className="mushaf-corner tl" aria-hidden="true">✦</span>
-          <span className="mushaf-corner tr" aria-hidden="true">✦</span>
-          <span className="mushaf-corner bl" aria-hidden="true">✦</span>
-          <span className="mushaf-corner br" aria-hidden="true">✦</span>
-
-          <div className="madinah-page-inner">
-            {/* Running Printed Header inside Mushaf Border (RTL) */}
-            <header className="madinah-running-header" dir="rtl">
-              <div className="madinah-header-cell">
-                <span className="font-arabic" style={{ fontSize: '1.15rem', fontWeight: 700 }}>
-                  {pageData.surahs
-                    .map((sn) => meta?.surahs[sn - 1]?.name || `سورة ${sn}`)
-                    .join('  •  ')}
-                </span>
-              </div>
-              <div className="madinah-header-meta">
-                <span>منزل {toArabicIndicDigits(pageData.m)}</span>
-                <span>•</span>
-                <span>ركوع {toArabicIndicDigits(pageData.r)}</span>
-              </div>
-              <div className="madinah-header-cell" style={{ textAlign: 'left' }}>
-                <span className="font-arabic" style={{ fontSize: '1.08rem', fontWeight: 700 }}>
-                  الْجُزْءُ {toArabicIndicDigits(pageData.j)}
-                </span>
-              </div>
-            </header>
-
-            {/* Exact 15-Line Printed Mushaf Canvas */}
-            <div
-              className={`madinah-lines-canvas ${isOpeningDoubleFrame ? 'opening-framed' : ''}`}
-              dir="rtl"
-              style={{ ['--mushaf-zoom' as string]: zoom }}
-            >
-              {pageData.lines.map((entry, idx) => {
-                if (entry.type === 'surah_header') {
-                  const sMeta = meta?.surahs[entry.s - 1];
-                  return (
-                    <div key={`sh-${entry.s}-${idx}`} className="madinah-surah-cartouche">
-                      <span className="cartouche-side">
-                        {sMeta?.revelationType === 'Medinan' ? 'مدنية' : 'مكية'}
-                      </span>
-                      <span className="cartouche-title font-quran">
-                        {sMeta?.name || `سورة ${entry.s}`}
-                      </span>
-                      <span className="cartouche-side">
-                        آياتها {toArabicIndicDigits(sMeta?.ayahCount || 0)}
-                      </span>
-                    </div>
-                  );
-                }
-
-                if (entry.type === 'bismillah') {
-                  return (
-                    <div key={`bis-${entry.s}-${idx}`} className="madinah-bismillah-line font-quran">
-                      بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                    </div>
-                  );
-                }
-
-                return (
-                  <div
-                    key={`ln-${entry.n}-${idx}`}
-                    className={`madinah-script-line font-quran ${isOpeningDoubleFrame ? 'centered-line' : ''}`}
-                    data-line-number={entry.n}
-                  >
-                    {entry.segs.map((seg, sIdx) => {
-                      const isSelected =
-                        selectedVerse?.s === seg.s && selectedVerse?.a === seg.a;
-                      const isThisPlaying =
-                        isPlaying &&
-                        playbackMode === 'ayah' &&
-                        playingSurah === seg.s &&
-                        playingAyah === seg.a;
-
-                      if (seg.e === 1) {
-                        return (
-                          <span
-                            key={`seg-${idx}-${sIdx}`}
-                            className={`madinah-ayah-rosette ${isSelected || isThisPlaying ? 'active' : ''}`}
-                            onClick={() => {
-                              setSelectedVerse({ s: seg.s, a: seg.a });
-                              markReadPosition(seg.s, seg.a, pageNum, pageData.j, true);
-                            }}
-                            title={`Surah ${seg.s}, Ayah ${seg.a}`}
-                          >
-                            ﴿{seg.t}﴾
-                          </span>
-                        );
-                      }
-
-                      return (
-                        <span
-                          key={`seg-${idx}-${sIdx}`}
-                          className={`madinah-verse-span ${isSelected ? 'selected' : ''} ${isThisPlaying ? 'playing' : ''}`}
-                          onClick={() => {
-                            setSelectedVerse({ s: seg.s, a: seg.a });
-                            markReadPosition(seg.s, seg.a, pageNum, pageData.j, true);
-                          }}
-                        >
-                          {seg.t}{' '}
-                        </span>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Running Printed Footer inside Mushaf Border */}
-            <footer className="madinah-running-footer">
-              <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                {isUr ? 'سوائپ کریں یا تیر کے بٹن سے صفحہ پلٹیں' : 'Swipe horizontally or use arrows to turn pages'}
-              </span>
-              <div className="madinah-page-medallion">
-                <span className="font-arabic" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-                  {toArabicIndicDigits(pageNum)}
-                </span>
-                <span style={{ opacity: 0.55 }}>|</span>
-                <span style={{ fontSize: '0.76rem', fontWeight: 700 }}>{pageNum}</span>
-              </div>
-              <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                {pageData.vCount} {isUr ? 'آیات' : 'Ayahs'}
-              </span>
-            </footer>
-          </div>
-        </article>
+          <Eye size={14} />
+          <span>
+            {isUr ? `صفحہ ${pageNum}` : `Page ${pageNum} • Show Menu`}
+          </span>
+        </button>
       )}
 
-      {/* SELECTED VERSE QUICK ACTION BAR */}
-      {selectedVerse && pageData && (
-        <div
-          id="mushaf-selected-verse-bar"
-          className="card-gold"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 10,
-            flexWrap: 'wrap',
-            padding: '10px 14px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span className="ayah-badge">
-              {meta?.surahs[selectedVerse.s - 1]?.englishName || `Surah ${selectedVerse.s}`} {selectedVerse.s}:{selectedVerse.a}
-            </span>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              {isUr ? 'منتخب آیت' : 'Selected Verse on Page ' + pageNum}
-            </span>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              className="btn btn-sm btn-primary"
-              onClick={() =>
-                isPlaying &&
-                playbackMode === 'ayah' &&
-                playingSurah === selectedVerse.s &&
-                playingAyah === selectedVerse.a
-                  ? togglePlayPause()
-                  : playAyah(selectedVerse.s, selectedVerse.a)
-              }
-            >
-              {isPlaying &&
-              playbackMode === 'ayah' &&
-              playingSurah === selectedVerse.s &&
-              playingAyah === selectedVerse.a ? (
-                <Pause size={13} />
-              ) : (
-                <Play size={13} />
-              )}
-              <span>{isUr ? 'آیت سنیں' : 'Play Ayah'}</span>
-            </button>
-            <button
-              className="btn btn-sm"
-              onClick={() => handleToggleVerseBookmark(selectedVerse.s, selectedVerse.a)}
-            >
-              <Bookmark size={13} /> {isUr ? 'بک مارک' : 'Bookmark'}
-            </button>
-            <button
-              className="btn btn-sm"
-              onClick={() => {
-                markReadPosition(selectedVerse.s, selectedVerse.a, pageNum, pageData.j, true);
-                showToast(`Saved reading position: Page ${pageNum}, Ayah ${selectedVerse.s}:${selectedVerse.a}`);
-              }}
-            >
-              <CheckCircle2 size={13} /> {isUr ? 'محفوظ کریں' : 'Mark Read'}
-            </button>
-            <button
-              className="btn btn-sm"
-              onClick={() => {
-                updatePreferences({ mushafDisplayMode: 'arabic-urdu-tafsir' });
-              }}
-            >
-              <FileText size={13} /> {isUr ? 'تفسیر دیکھیں' : 'Tafseer'}
-            </button>
-            <button
-              className="btn btn-sm"
-              onClick={() => handleSharePageVerse(selectedVerse.s, selectedVerse.a)}
-            >
-              <Share2 size={13} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* SYNCED URDU TRANSLATION & TAFSEER PANEL (MODES 2 & 3 — NEVER DISTURBS 15-LINE ARABIC PAGE) */}
-      {preferences.mushafDisplayMode !== 'arabic-only' && pageData && (
-        <section
-          id="mushaf-translation-panel"
-          className="card"
-          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div>
-              <h2 className="section-title">
-                {preferences.mushafDisplayMode === 'arabic-urdu-tafsir'
-                  ? isUr
-                    ? `صفحہ ${pageNum} — اردو ترجمہ اور مستند تفسیر`
-                    : `Page ${pageNum} — Urdu Translation & Authentic Tafseer`
-                  : isUr
-                  ? `صفحہ ${pageNum} — مستند اردو ترجمہ`
-                  : `Page ${pageNum} — Authentic Urdu Translation`}
-              </h2>
-              <p className="section-subtitle">
-                {activeTranslationInfo.nameEn}
-                {preferences.mushafDisplayMode === 'arabic-urdu-tafsir' ? ` • ${activeTafsirInfo.nameEn}` : ''}
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <select
-                className="select"
-                style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
-                value={preferences.translationEdition}
-                onChange={(e) => updatePreferences({ translationEdition: e.target.value as TranslationEdition })}
-                aria-label="Translation Edition"
+      {/* THREE-LINE HAMBURGER READING TOOLS & NAVIGATION DRAWER */}
+      {toolsDrawerOpen && (
+        <>
+          <div
+            className="mushaf-drawer-backdrop"
+            onClick={() => setToolsDrawerOpen(false)}
+          />
+          <aside
+            id="mushaf-tools-drawer"
+            className="mushaf-tools-drawer"
+            role="dialog"
+            aria-label="Quran Navigation & Reading Tools"
+          >
+            <div className="mushaf-drawer-head">
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#f6dfa0' }}>
+                  {isUr ? 'قرآن مینیو اور ترتیبات' : 'Quran Menu & Reading Tools'}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'rgba(247,241,226,0.72)' }}>
+                  {primarySurahMeta?.englishName || `Surah ${primarySurahNum}`} • Para {currentJuz} • Page {pageNum}/604
+                </div>
+              </div>
+              <button
+                id="btn-close-mushaf-drawer"
+                className="icon-btn"
+                style={{ background: 'rgba(255,255,255,0.1)', color: '#faf6ec', borderColor: 'rgba(212,175,55,0.3)' }}
+                onClick={() => setToolsDrawerOpen(false)}
+                aria-label="Close Quran menu"
               >
-                {TRANSLATION_EDITIONS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {isUr ? t.nameUr : t.nameEn}
-                  </option>
-                ))}
-              </select>
-
-              {preferences.mushafDisplayMode === 'arabic-urdu-tafsir' && (
-                <select
-                  className="select"
-                  style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
-                  value={preferences.tafsirEdition}
-                  onChange={(e) => updatePreferences({ tafsirEdition: e.target.value as TafsirEdition })}
-                  aria-label="Tafseer Edition"
-                >
-                  {TAFSIR_EDITIONS.map((te) => (
-                    <option key={te.id} value={te.id}>
-                      {isUr ? te.nameUr : te.nameEn}
-                    </option>
-                  ))}
-                </select>
-              )}
+                <X size={18} />
+              </button>
             </div>
-          </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {pageVerses.map(({ s, a }) => {
-              const sMeta = meta?.surahs[s - 1];
-              const refId = `${s}:${a}`;
-              const trText = translationMap?.[String(s)]?.[a - 1] || '';
-              const tafsirEntry = tafsirCache[`${preferences.tafsirEdition}:${s}`];
-              const tafsirText = tafsirEntry?.ayahs?.[String(a)];
-              const isSelected = selectedVerse?.s === s && selectedVerse?.a === a;
-
-              return (
-                <div
-                  key={refId}
-                  className={isSelected ? 'card-gold' : ''}
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 12,
-                    border: isSelected ? undefined : '1px solid var(--border-subtle)',
-                    background: isSelected ? undefined : 'var(--bg-surface-alt)',
-                  }}
+            {/* 4 Clean Drawer Tabs */}
+            <div className="mushaf-drawer-tabs">
+              {(
+                [
+                  { id: 'navigate', en: 'Navigate', ur: 'فہرست', icon: <BookOpen size={14} /> },
+                  { id: 'translations', en: 'Translate', ur: 'ترجمہ', icon: <Languages size={14} /> },
+                  { id: 'display', en: 'Display', ur: 'فونٹ', icon: <SlidersHorizontal size={14} /> },
+                  { id: 'bookmarks', en: 'Saved & Audio', ur: 'محفوظ', icon: <Bookmark size={14} /> },
+                ] as Array<{ id: DrawerSection; en: string; ur: string; icon: React.ReactNode }>
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  id={`mushaf-drawer-tab-${t.id}`}
+                  className={`mushaf-drawer-tab ${drawerTab === t.id ? 'active' : ''}`}
+                  onClick={() => setDrawerTab(t.id)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span className="ayah-badge">
-                      {sMeta?.englishName || `Surah ${s}`} {refId}
-                    </span>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn btn-sm" onClick={() => playAyah(s, a)}>
-                        <Play size={12} /> {isUr ? 'سنیں' : 'Play'}
+                  {t.icon}
+                  <span>{isUr ? t.ur : t.en}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mushaf-drawer-body">
+              {/* TAB 1: SURAH / PARA / PAGE / MANZIL / LAST READ NAVIGATION */}
+              {drawerTab === 'navigate' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {/* Quick Last Read & Reading Progress Card */}
+                  <div className="mushaf-drawer-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#f3d782' }}>
+                        {isUr ? 'تلاوت کی پیش رفت' : 'Reading Progress'}
+                      </span>
+                      <span style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.8)' }}>
+                        {readingPct}% • {readingGoal.todayAyahsRead}/{readingGoal.dailyAyahTarget} {isUr ? 'آیات آج' : 'ayahs today'}
+                      </span>
+                    </div>
+                    <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                      <div style={{ width: `${readingPct}%`, height: '100%', background: 'linear-gradient(90deg, #d4af37, #f5df96)' }} />
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-sm btn-gold"
+                        onClick={() => {
+                          goToPage(lastRead.page || 1);
+                          setToolsDrawerOpen(false);
+                        }}
+                      >
+                        <BookOpen size={13} />
+                        <span>
+                          {isUr
+                            ? `آخری تلاوت (صفحہ ${lastRead.page})`
+                            : `Last Read (Page ${lastRead.page})`}
+                        </span>
                       </button>
-                      <button className="btn btn-sm" onClick={() => handleToggleVerseBookmark(s, a)}>
-                        <Bookmark size={12} />
+                      <button
+                        className="btn btn-sm"
+                        style={{ background: 'rgba(255,255,255,0.1)', color: '#faf6ec', borderColor: 'rgba(212,175,55,0.3)' }}
+                        onClick={() => {
+                          setToolsDrawerOpen(false);
+                          setQuranViewMode('reader');
+                        }}
+                      >
+                        <Layers size={13} />
+                        <span>{isUr ? 'آیت وار موڈ' : 'Verse-by-Verse Mode'}</span>
                       </button>
                     </div>
                   </div>
 
-                  <div
-                    className={activeTranslationInfo.rtl ? 'font-urdu' : undefined}
-                    style={{
-                      fontSize: activeTranslationInfo.rtl ? `${preferences.urduFontSize}px` : '0.94rem',
-                      textAlign: activeTranslationInfo.rtl ? 'right' : 'left',
-                      color: 'var(--text-primary)',
+                  {/* Jump to Exact Page (1-604) */}
+                  <form
+                    className="mushaf-drawer-card"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const parsed = Number(pageInput);
+                      if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 604) {
+                        goToPage(parsed, parsed > pageNum ? 'next' : 'prev');
+                        setToolsDrawerOpen(false);
+                      }
                     }}
                   >
-                    {trText || 'Loading translation...'}
+                    <label style={{ fontSize: '0.76rem', fontWeight: 700, display: 'block', marginBottom: 6, color: '#f3d782' }}>
+                      {isUr ? 'صفحہ نمبر پر جائیں (۱ تا ۶۰۴)' : 'Jump to Page (1 – 604)'}
+                    </label>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        id="input-mushaf-page"
+                        type="number"
+                        min={1}
+                        max={604}
+                        className="input"
+                        style={{ background: 'rgba(0,0,0,0.28)', color: '#fff', borderColor: 'rgba(212,175,55,0.3)' }}
+                        value={pageInput}
+                        onChange={(e) => setPageInput(e.target.value)}
+                      />
+                      <button id="btn-mushaf-go-page" type="submit" className="btn btn-sm btn-gold">
+                        {isUr ? 'جائیں' : 'Go'}
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Jump to Para / Juz (30) */}
+                  <div className="mushaf-drawer-card">
+                    <label style={{ fontSize: '0.76rem', fontWeight: 700, display: 'block', marginBottom: 6, color: '#f3d782' }}>
+                      {isUr ? 'پارہ منتخب کریں (۳۰ پارے)' : 'Jump to Para / Juz (30)'}
+                    </label>
+                    <select
+                      id="select-mushaf-juz"
+                      className="select"
+                      style={{ background: 'rgba(0,0,0,0.35)', color: '#fff', borderColor: 'rgba(212,175,55,0.3)' }}
+                      value={currentJuz}
+                      onChange={(e) => {
+                        const j = Number(e.target.value);
+                        const jm = meta?.juzs[j - 1];
+                        if (jm) {
+                          goToPage(jm.startPage, jm.startPage > pageNum ? 'next' : 'prev');
+                          setToolsDrawerOpen(false);
+                        }
+                      }}
+                    >
+                      {(meta?.juzs || []).map((j) => (
+                        <option key={j.juz} value={j.juz} style={{ background: '#052720', color: '#fff' }}>
+                          Para {j.juz} — {JUZ_NAMES[j.juz - 1]?.en || ''} (p.{j.startPage})
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  {preferences.mushafDisplayMode === 'arabic-urdu-tafsir' && (
-                    <div className="tafsir-drawer-box" style={{ marginTop: 10 }}>
-                      <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--emerald-700)', marginBottom: 4 }}>
-                        {isUr ? 'تفسیر:' : 'Tafseer:'} {activeTafsirInfo.nameEn}
-                      </div>
-                      {tafsirLoading && !tafsirEntry ? (
-                        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Loading Tafseer...</div>
-                      ) : tafsirText ? (
-                        <div
-                          className={activeTafsirInfo.rtl ? 'font-urdu' : undefined}
-                          style={{
-                            fontSize: activeTafsirInfo.rtl ? '0.98rem' : '0.87rem',
-                            textAlign: activeTafsirInfo.rtl ? 'right' : 'left',
-                            whiteSpace: 'pre-line',
-                            color: 'var(--text-secondary)',
+                  {/* Jump to Manzil (7) */}
+                  <div className="mushaf-drawer-card">
+                    <label style={{ fontSize: '0.76rem', fontWeight: 700, display: 'block', marginBottom: 6, color: '#f3d782' }}>
+                      {isUr ? 'منزل منتخب کریں (۷ منازل)' : 'Jump to Manzil (7)'}
+                    </label>
+                    <select
+                      id="select-mushaf-manzil"
+                      className="select"
+                      style={{ background: 'rgba(0,0,0,0.35)', color: '#fff', borderColor: 'rgba(212,175,55,0.3)' }}
+                      value={pageData?.m || 1}
+                      onChange={(e) => {
+                        const mNum = Number(e.target.value);
+                        const mDef = SEVEN_MANZILS[mNum - 1];
+                        const startSurahMeta = mDef ? meta?.surahs[mDef.startSurah - 1] : null;
+                        if (startSurahMeta) {
+                          goToPage(startSurahMeta.startPage, startSurahMeta.startPage > pageNum ? 'next' : 'prev');
+                          setToolsDrawerOpen(false);
+                        }
+                      }}
+                    >
+                      {SEVEN_MANZILS.map((m) => (
+                        <option key={m.manzil} value={m.manzil} style={{ background: '#052720', color: '#fff' }}>
+                          {m.titleEn} — {m.surahRangeEn} ({m.weeklyDayEn})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Searchable 114 Surah List */}
+                  <div className="mushaf-drawer-card">
+                    <label style={{ fontSize: '0.76rem', fontWeight: 700, display: 'block', marginBottom: 6, color: '#f3d782' }}>
+                      {isUr ? 'سورت منتخب کریں (۱۱۴ سورتیں)' : 'Surah Index (All 114 Surahs)'}
+                    </label>
+                    <div style={{ position: 'relative', marginBottom: 8 }}>
+                      <Search
+                        size={14}
+                        style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', opacity: 0.65 }}
+                      />
+                      <input
+                        id="input-drawer-surah-search"
+                        className="input"
+                        style={{
+                          paddingLeft: 32,
+                          background: 'rgba(0,0,0,0.28)',
+                          color: '#fff',
+                          borderColor: 'rgba(212,175,55,0.28)',
+                          fontSize: '0.82rem',
+                        }}
+                        placeholder={isUr ? 'سورت تلاش کریں...' : 'Search Surah name or number...'}
+                        value={surahSearch}
+                        onChange={(e) => setSurahSearch(e.target.value)}
+                      />
+                    </div>
+                    <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {filteredSurahs.map((s) => (
+                        <button
+                          key={s.number}
+                          className={`mushaf-drawer-list-item ${s.number === primarySurahNum ? 'active' : ''}`}
+                          onClick={() => {
+                            goToPage(s.startPage, s.startPage > pageNum ? 'next' : 'prev');
+                            setToolsDrawerOpen(false);
                           }}
                         >
-                          {tafsirText}
-                        </div>
-                      ) : (
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                          {tafsirEntry?.error ||
-                            'Commentary for this verse is grouped with an adjacent verse in this Tafseer edition.'}
-                        </div>
-                      )}
+                          <div style={{ textAlign: 'left' }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.82rem' }}>
+                              {s.number}. {s.englishName}
+                            </div>
+                            <div style={{ fontSize: '0.7rem', opacity: 0.72 }}>
+                              {s.ayahCount} Ayahs • p.{s.startPage}
+                            </div>
+                          </div>
+                          <span className="font-quran-ui" dir="rtl" style={{ fontSize: '1.05rem', color: '#f3d782' }}>
+                            {s.name}
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                  )}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        </section>
+              )}
+
+              {/* TAB 2: TRANSLATIONS (ARABIC / URDU / ENGLISH / TAFSEER) */}
+              {drawerTab === 'translations' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="mushaf-drawer-card">
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f3d782', marginBottom: 8 }}>
+                      {isUr ? 'ترجمہ موڈ منتخب کریں' : 'Translation Mode'}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                      <button
+                        className={`btn btn-sm ${!showUrdu && !showEnglish ? 'btn-gold' : ''}`}
+                        onClick={() => setTranslationPreset(false, false)}
+                      >
+                        {isUr ? 'صرف عربی' : 'Arabic Only'}
+                      </button>
+                      <button
+                        className={`btn btn-sm ${showUrdu && !showEnglish ? 'btn-gold' : ''}`}
+                        onClick={() => setTranslationPreset(true, false)}
+                      >
+                        {isUr ? 'عربی + اردو' : 'Arabic + Urdu'}
+                      </button>
+                      <button
+                        className={`btn btn-sm ${!showUrdu && showEnglish ? 'btn-gold' : ''}`}
+                        onClick={() => setTranslationPreset(false, true)}
+                      >
+                        {isUr ? 'عربی + انگریزی' : 'Arabic + English'}
+                      </button>
+                      <button
+                        className={`btn btn-sm ${showUrdu && showEnglish ? 'btn-gold' : ''}`}
+                        onClick={() => setTranslationPreset(true, true)}
+                      >
+                        {isUr ? 'عربی + اردو + EN' : 'Arabic + UR + EN'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Independent Toggles */}
+                  <div className="mushaf-drawer-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                        {isUr ? 'اردو ترجمہ دکھائیں' : 'Show Urdu Translation'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={showUrdu}
+                        onChange={(e) => setTranslationPreset(e.target.checked, showEnglish)}
+                      />
+                    </label>
+                    <select
+                      className="select"
+                      style={{ background: 'rgba(0,0,0,0.35)', color: '#fff', borderColor: 'rgba(212,175,55,0.3)' }}
+                      value={urduEdition}
+                      onChange={(e) =>
+                        updatePreferences({
+                          urduEdition: e.target.value as UrduTranslationEdition,
+                          translationEdition: e.target.value as UrduTranslationEdition,
+                        })
+                      }
+                    >
+                      {TRANSLATION_EDITIONS.filter((ed) => ed.id.startsWith('ur.')).map((ed) => (
+                        <option key={ed.id} value={ed.id} style={{ background: '#052720', color: '#fff' }}>
+                          {isUr ? ed.nameUr : ed.nameEn}
+                        </option>
+                      ))}
+                    </select>
+
+                    <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', marginTop: 6 }}>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                        {isUr ? 'انگریزی ترجمہ (صحیح انٹرنیشنل)' : 'Show English (Sahih International)'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={showEnglish}
+                        onChange={(e) => setTranslationPreset(showUrdu, e.target.checked)}
+                      />
+                    </label>
+
+                    <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', marginTop: 6 }}>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                        {isUr ? 'تفسیر دکھائیں' : 'Show Tafseer Commentary'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={showTafsir}
+                        onChange={(e) => updatePreferences({ showTafsir: e.target.checked })}
+                      />
+                    </label>
+                    {showTafsir && (
+                      <select
+                        className="select"
+                        style={{ background: 'rgba(0,0,0,0.35)', color: '#fff', borderColor: 'rgba(212,175,55,0.3)' }}
+                        value={preferences.tafsirEdition}
+                        onChange={(e) => updatePreferences({ tafsirEdition: e.target.value as TafsirEdition })}
+                      >
+                        {TAFSIR_EDITIONS.map((ed) => (
+                          <option key={ed.id} value={ed.id} style={{ background: '#052720', color: '#fff' }}>
+                            {isUr ? ed.nameUr : ed.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: ARABIC FONT, LINE SPACING, THEME & BRIGHTNESS */}
+              {drawerTab === 'display' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="mushaf-drawer-card">
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f3d782', marginBottom: 8 }}>
+                      {isUr ? 'مصحف پیپر تھیم' : 'Mushaf Paper & Theme'}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                      {(
+                        [
+                          { id: 'mushaf-ivory', label: 'Ivory', theme: 'day' as const },
+                          { id: 'sepia-parchment', label: 'Sepia', theme: 'day' as const },
+                          { id: 'night-emerald', label: 'Night', theme: 'night' as const },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          className={`btn btn-sm ${readerTheme === opt.id ? 'btn-gold' : ''}`}
+                          onClick={() =>
+                            updatePreferences({ readerTheme: opt.id, theme: opt.theme })
+                          }
+                        >
+                          {opt.id === 'night-emerald' ? <Moon size={13} /> : <Sun size={13} />}
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mushaf-drawer-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <label style={{ fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span>{isUr ? 'عربی فونٹ سائز' : 'Arabic Font Size'}</span>
+                        <strong>{preferences.arabicFontSize}px</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={42}
+                        value={preferences.arabicFontSize}
+                        onChange={(e) => updatePreferences({ arabicFontSize: Number(e.target.value) })}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+
+                    <label style={{ fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span>{isUr ? 'سطروں کا فاصلہ' : 'Arabic Line Spacing'}</span>
+                        <strong>{arabicLineHeight.toFixed(2)}×</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={1.7}
+                        max={2.8}
+                        step={0.05}
+                        value={arabicLineHeight}
+                        onChange={(e) => updatePreferences({ arabicLineHeight: Number(e.target.value) })}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+
+                    <label style={{ fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span>{isUr ? 'صفحہ زوم' : 'Mushaf Zoom'}</span>
+                        <strong>{Math.round(zoom * 100)}%</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.8}
+                        max={1.4}
+                        step={0.05}
+                        value={zoom}
+                        onChange={(e) => updatePreferences({ mushafZoom: Number(e.target.value) })}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+
+                    <label style={{ fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span>{isUr ? 'اردو فونٹ سائز' : 'Urdu Font Size'}</span>
+                        <strong>{preferences.urduFontSize}px</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={15}
+                        max={28}
+                        value={preferences.urduFontSize}
+                        onChange={(e) => updatePreferences({ urduFontSize: Number(e.target.value) })}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+
+                    <label style={{ fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span>{isUr ? 'اسکرین روشنی (ڈمر)' : 'Reading Brightness'}</span>
+                        <strong>{Math.round(brightness * 100)}%</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.55}
+                        max={1}
+                        step={0.05}
+                        value={brightness}
+                        onChange={(e) => updatePreferences({ readerBrightness: Number(e.target.value) })}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+
+                    <button
+                      className="btn btn-sm btn-gold"
+                      onClick={() => {
+                        setToolsDrawerOpen(false);
+                        setChromeHidden(true);
+                      }}
+                    >
+                      <EyeOff size={14} />
+                      <span>{isUr ? 'مکمل اسکرین ریڈنگ موڈ' : 'Enter Pure Full-Screen Reading'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: BOOKMARKS MANAGER & LISTENING CONTROLS */}
+              {drawerTab === 'bookmarks' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {/* Listening Controls inside Menu */}
+                  <div className="mushaf-drawer-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 700, color: '#f3d782' }}>
+                      <Headphones size={14} />
+                      <span>{isUr ? 'تلاوت کنٹرولز' : 'Quran Listening Controls'}</span>
+                    </div>
+                    <select
+                      className="select"
+                      style={{ background: 'rgba(0,0,0,0.35)', color: '#fff', borderColor: 'rgba(212,175,55,0.3)' }}
+                      value={reciterId}
+                      onChange={(e) => changeReciter(e.target.value)}
+                    >
+                      {VERIFIED_RECITERS.map((r) => (
+                        <option key={r.id} value={r.id} style={{ background: '#052720', color: '#fff' }}>
+                          {r.name} ({r.region})
+                        </option>
+                      ))}
+                    </select>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        className="btn btn-sm btn-gold"
+                        onClick={() => (isCurrentSurahPlaying ? togglePlayPause() : playSurah(primarySurahNum))}
+                      >
+                        {isCurrentSurahPlaying ? <Pause size={13} /> : <Play size={13} />}
+                        <span>
+                          {isCurrentSurahPlaying
+                            ? isUr
+                              ? 'وقفہ'
+                              : 'Pause'
+                            : isUr
+                            ? 'مکمل سورت سنیں'
+                            : `Play ${primarySurahMeta?.englishName || `Surah ${primarySurahNum}`}`}
+                        </span>
+                      </button>
+                      <select
+                        className="select"
+                        style={{ width: 'auto', padding: '5px 8px', fontSize: '0.76rem', background: 'rgba(0,0,0,0.35)', color: '#fff' }}
+                        value={playbackRate}
+                        onChange={(e) => setPlaybackRate(Number(e.target.value))}
+                        aria-label="Playback speed"
+                      >
+                        {[0.75, 1, 1.25, 1.5].map((sp) => (
+                          <option key={sp} value={sp} style={{ background: '#052720' }}>
+                            {sp}x
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        className="select"
+                        style={{ width: 'auto', padding: '5px 8px', fontSize: '0.76rem', background: 'rgba(0,0,0,0.35)', color: '#fff' }}
+                        value={repeatMode}
+                        onChange={(e) => setRepeatMode(e.target.value as 'off' | 'ayah' | 'surah' | 'range')}
+                        aria-label="Repeat mode"
+                      >
+                        <option value="off" style={{ background: '#052720' }}>No Repeat</option>
+                        <option value="ayah" style={{ background: '#052720' }}>Repeat Ayah</option>
+                        <option value="surah" style={{ background: '#052720' }}>Repeat Surah</option>
+                      </select>
+                    </div>
+                    <div style={{ fontSize: '0.7rem', opacity: 0.7 }}>
+                      {isUr ? 'موجودہ قاری:' : 'Active Qari:'} {activeReciter.name}
+                    </div>
+                  </div>
+
+                  {/* Save Current Page with Optional Label */}
+                  <div className="mushaf-drawer-card">
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f3d782', marginBottom: 6 }}>
+                      {isUr ? `صفحہ ${pageNum} کو لیبل کے ساتھ محفوظ کریں` : `Save Page ${pageNum} with Optional Label`}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleSaveLabeledPageBookmark(bookmarkLabelInput);
+                      }}
+                      style={{ display: 'flex', gap: 6 }}
+                    >
+                      <input
+                        className="input"
+                        style={{ background: 'rgba(0,0,0,0.28)', color: '#fff', borderColor: 'rgba(212,175,55,0.28)', fontSize: '0.8rem' }}
+                        placeholder={isUr ? 'لیبل (مثلاً: منزل ۱ / حفظ)' : 'Label (e.g. Khatam, Hifz)'}
+                        value={bookmarkLabelInput}
+                        onChange={(e) => setBookmarkLabelInput(e.target.value)}
+                      />
+                      <button type="submit" className="btn btn-sm btn-gold">
+                        <Plus size={14} /> {isUr ? 'محفوظ' : 'Add'}
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Saved Bookmarks List */}
+                  <div className="mushaf-drawer-card">
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f3d782', marginBottom: 8 }}>
+                      {isUr ? `محفوظ بک مارکس (${bookmarks.length})` : `Saved Bookmarks (${bookmarks.length})`}
+                    </div>
+                    {bookmarks.length === 0 ? (
+                      <div style={{ fontSize: '0.78rem', opacity: 0.75 }}>
+                        {isUr ? 'ابھی تک کوئی بک مارک محفوظ نہیں۔' : 'No bookmarks saved yet.'}
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}>
+                        {bookmarks.map((bm) => (
+                          <div
+                            key={bm.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              padding: '8px 10px',
+                              borderRadius: 10,
+                              background: 'rgba(255,255,255,0.06)',
+                              border: '1px solid rgba(212,175,55,0.2)',
+                            }}
+                          >
+                            <button
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#faf6ec',
+                                textAlign: 'left',
+                                cursor: 'pointer',
+                                flex: 1,
+                                minWidth: 0,
+                              }}
+                              onClick={() => {
+                                if (bm.refId.startsWith('page:')) {
+                                  const targetP = Number(bm.refId.replace('page:', ''));
+                                  if (targetP >= 1 && targetP <= 604) goToPage(targetP);
+                                } else if (bm.surahNumber && meta?.surahs[bm.surahNumber - 1]) {
+                                  goToPage(meta.surahs[bm.surahNumber - 1].startPage);
+                                }
+                                setToolsDrawerOpen(false);
+                              }}
+                            >
+                              <div style={{ fontWeight: 700, fontSize: '0.8rem' }}>{bm.title}</div>
+                              {bm.note && (
+                                <div style={{ fontSize: '0.7rem', opacity: 0.72 }}>{bm.note}</div>
+                              )}
+                            </button>
+                            <button
+                              className="icon-btn"
+                              style={{ width: 28, height: 28, background: 'rgba(255,255,255,0.08)', color: '#f8a5a5', borderColor: 'transparent' }}
+                              onClick={() => removeBookmark(bm.id)}
+                              aria-label="Delete bookmark"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        </>
       )}
     </div>
   );

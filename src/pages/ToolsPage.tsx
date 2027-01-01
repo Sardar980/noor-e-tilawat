@@ -22,6 +22,7 @@ import { BrandFooter } from '../components/BrandFooter';
 import { useApp } from '../context/AppContext';
 import type { ToolView } from '../types';
 import { AccountSyncView, PrivacyAndSourcesView } from './AccountAndSettings';
+import { AdhanLibraryPage } from './AdhanLibraryPage';
 import { AjmalTilawatPage } from './AjmalTilawatPage';
 import { AudioPage } from './AudioPage';
 import { ManzilView } from './ManzilPage';
@@ -47,6 +48,14 @@ const TOOL_ITEMS: Array<{
   descUr: string;
   icon: React.ReactNode;
 }> = [
+  {
+    view: 'adhan',
+    titleEn: 'Adhan Library (Makkah • Madinah • PK)',
+    titleUr: 'اذان لائبریری (مکہ • مدینہ • پاکستان)',
+    descEn: 'Full-length Makkah, Madinah & Pakistani muezzins with per-prayer automation',
+    descUr: 'مکہ، مدینہ اور پاکستان کے مستند مؤذنین کی مکمل اذانیں اور نماز الرٹس',
+    icon: <Clock size={21} />,
+  },
   {
     view: 'rooh',
     titleEn: 'Rooh-e-Quran — Reciters',
@@ -259,6 +268,7 @@ export function ToolsPage() {
             </h1>
           </div>
 
+          {toolView === 'adhan' && <AdhanLibraryPage />}
           {toolView === 'rooh' && <RoohEQuranPage />}
           {toolView === 'ajmal' && <AjmalTilawatPage />}
           {toolView === 'manzil' && <ManzilView />}

@@ -2,6 +2,7 @@ export type AppTab = 'home' | 'quran' | 'audio' | 'tools' | 'settings';
 
 export type ToolView =
   | 'hub'
+  | 'adhan'
   | 'manzil'
   | 'rooh'
   | 'ajmal'
@@ -23,11 +24,15 @@ export type ToolView =
 
 export type UiLanguage = 'en' | 'ur';
 export type ThemeMode = 'day' | 'night';
+export type ReaderPaperTheme = 'mushaf-ivory' | 'sepia-parchment' | 'night-emerald';
 export type ReadingMode = 'arabic-urdu' | 'arabic-only' | 'translation-only';
-export type MushafDisplayMode = 'arabic-only' | 'arabic-urdu' | 'arabic-urdu-tafsir';
+export type MushafDisplayMode = 'arabic-only' | 'arabic-urdu' | 'arabic-en' | 'arabic-urdu-en' | 'arabic-urdu-tafsir';
 export type TranslationEdition = 'ur.jalandhry' | 'ur.junagarhi' | 'ur.kanzuliman' | 'en.sahih';
+export type UrduTranslationEdition = 'ur.jalandhry' | 'ur.junagarhi' | 'ur.kanzuliman';
 export type TafsirEdition = 'ur-tafseer-ibn-e-kaseer' | 'ur-tafsir-bayan-ul-quran' | 'en-tafisr-ibn-kathir';
 export type ReciterCategory = 'makkah' | 'madinah' | 'pakistan' | 'international';
+export type AdhanCategory = 'makkah' | 'madinah' | 'pakistan';
+export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export type CalculationMethodId =
   | 'Karachi'
   | 'MuslimWorldLeague'
@@ -143,12 +148,25 @@ export interface Reciter {
 
 export interface AdhanTrack {
   id: string;
+  category: AdhanCategory;
   name: string;
+  nameAr: string;
   nameUr: string;
   muezzin: string;
-  localUrl: string;
+  muezzinAr: string;
+  muezzinUr: string;
+  mosque: string;
+  mosqueUr: string;
+  prayerType: 'Regular Adhan' | 'Fajr Adhan';
+  durationLabel: string;
+  durationSeconds: number;
+  localUrl?: string;
   remoteUrl: string;
+  androidRawSound: string;
+  downloadPermitted: boolean;
+  licenseLabel: string;
   source: string;
+  details: string;
 }
 
 export interface LastReadState {
@@ -185,18 +203,26 @@ export interface PrayerReminderConfig {
   playAdhanAudio: boolean;
   adhanVolume: number; // 0..1
   muted: boolean;
+  perPrayerAdhan: Record<PrayerKey, string>;
 }
 
 export interface AppPreferences {
   language: UiLanguage;
   theme: ThemeMode;
+  readerTheme: ReaderPaperTheme;
+  readerBrightness: number; // 0.55..1.0
   readingMode: ReadingMode;
   mushafDisplayMode: MushafDisplayMode;
+  showUrduTranslation: boolean;
+  showEnglishTranslation: boolean;
+  showTafsir: boolean;
+  urduEdition: UrduTranslationEdition;
   mushafZoom: number; // 0.8..1.4
   translationEdition: TranslationEdition;
   tafsirEdition: TafsirEdition;
-  arabicFontSize: number; // 22..44 px
-  urduFontSize: number; // 16..30 px
+  arabicFontSize: number; // 20..44 px
+  arabicLineHeight: number; // 1.7..2.8
+  urduFontSize: number; // 15..30 px
   mushafView: 'ayah-cards' | 'mushaf-flow';
   selectedReciterId: string;
   favoriteReciterIds: string[];
@@ -207,6 +233,7 @@ export interface AppPreferences {
   temperatureUnit: TemperatureUnit;
   hijriOffset: number; // -2..+2
   adhanId: string;
+  favoriteAdhanIds: string[];
   prayerReminders: PrayerReminderConfig;
   location: LocationConfig;
   tasbeehVibration: boolean;

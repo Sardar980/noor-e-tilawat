@@ -1572,3 +1572,728 @@ a {
 .spin {
   animation: ntSpin 1s linear infinite;
 }
+
+/* ================================================================
+   V2.0.0 — PREMIUM OPENING SPLASH OVERLAY
+   ================================================================ */
+.noor-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at 50% 34%, #0c4437 0%, #05261e 52%, #021410 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 16px) 20px env(safe-area-inset-bottom, 16px);
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.34s ease, visibility 0.34s ease;
+  cursor: pointer;
+}
+
+.noor-splash-overlay.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.noor-splash-arch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.noor-splash-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 340px;
+  gap: 8px;
+}
+
+.noor-splash-bismillah {
+  color: rgba(232, 206, 138, 0.9);
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+}
+
+.noor-splash-logo {
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  border: 2px solid rgba(226, 194, 115, 0.65);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), 0 0 28px rgba(226, 194, 115, 0.2);
+  object-fit: cover;
+  margin-bottom: 4px;
+}
+
+.noor-splash-ur {
+  color: #f3dc9b;
+  font-size: 2rem;
+  line-height: 1.55;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+
+.noor-splash-en {
+  color: #fbf7ec;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.noor-splash-tagline {
+  color: rgba(235, 224, 194, 0.86);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+}
+
+.noor-splash-credit {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(226, 194, 115, 0.24);
+  color: rgba(226, 194, 115, 0.78);
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* ================================================================
+   V2.0.0 — IMMERSIVE FULL-SCREEN MADANI MUSHAF READER
+   ================================================================ */
+.app-shell.is-immersive-mushaf {
+  display: block;
+  min-height: 100dvh;
+}
+
+.main-viewport.immersive-viewport {
+  margin-left: 0 !important;
+  padding-bottom: 0 !important;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.mini-player.mini-player-immersive {
+  left: 10px !important;
+  right: 10px !important;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 44;
+}
+
+.immersive-mushaf-root {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #ede5d1;
+  color: #1a211d;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.immersive-mushaf-root.theme-sepia-parchment {
+  background: #e6d8b9;
+  color: #241c12;
+}
+
+.immersive-mushaf-root.theme-night-emerald {
+  background: #031510;
+  color: #f3ecd9;
+}
+
+/* Minimal 46px Top Header */
+.mushaf-immersive-header {
+  position: sticky;
+  top: 0;
+  z-index: 38;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px;
+  background: linear-gradient(135deg, #05261e 0%, #093d31 100%);
+  color: #faf5e8;
+  border-bottom: 1px solid rgba(226, 194, 115, 0.35);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2);
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.mushaf-immersive-header.is-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+}
+
+.mushaf-hdr-btn {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 194, 115, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f7eed6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mushaf-hdr-btn:active {
+  transform: scale(0.95);
+}
+
+.mushaf-hdr-title {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: #faf5e8;
+  text-align: center;
+  padding: 2px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.mushaf-hdr-surah {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #f4de9f;
+}
+
+.mushaf-hdr-sep {
+  color: rgba(226, 194, 115, 0.55);
+}
+
+.mushaf-hdr-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: rgba(246, 240, 224, 0.88);
+}
+
+.mushaf-hdr-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(186, 143, 47, 0.14);
+  border: 1px solid rgba(176, 132, 42, 0.45);
+  color: #0b4c3d;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.mushaf-paper-night-emerald .mushaf-hdr-pill {
+  background: rgba(226, 194, 115, 0.16);
+  border-color: rgba(226, 194, 115, 0.36);
+  color: #f3dc9c;
+}
+
+/* Full-screen Reading Stage */
+.mushaf-immersive-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 6px calc(62px + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.mushaf-immersive-stage.chrome-hidden {
+  padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.mushaf-stage-inner {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mushaf-loading-box {
+  min-height: 62dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* Printed Madani Mushaf Book Frame & Paper Themes */
+.mushaf-book-frame {
+  width: 100%;
+  border-radius: 16px;
+  padding: 10px 10px 12px;
+  border: 2px solid #c59f47;
+  box-shadow: 0 12px 32px rgba(4, 24, 19, 0.16), inset 0 0 0 3px rgba(197, 159, 71, 0.22);
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 118px);
+}
+
+.mushaf-book-frame.mushaf-paper-mushaf-ivory {
+  background: linear-gradient(180deg, #fffdf6 0%, #faf3e0 100%);
+  color: #161d19;
+}
+
+.mushaf-book-frame.mushaf-paper-sepia-parchment {
+  background: linear-gradient(180deg, #f6ebd1 0%, #eeddb8 100%);
+  color: #241a0f;
+  border-color: #b48a34;
+}
+
+.mushaf-book-frame.mushaf-paper-night-emerald {
+  background: linear-gradient(180deg, #06211a 0%, #041712 100%);
+  color: #f4eedc;
+  border-color: rgba(212, 175, 85, 0.52);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 3px rgba(212, 175, 85, 0.14);
+}
+
+.mushaf-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 6px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1.5px double rgba(176, 132, 42, 0.55);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0e5a49;
+}
+
+.mushaf-paper-night-emerald .mushaf-page-header {
+  color: #e4c677;
+}
+
+.mushaf-lines-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 2px;
+  padding: 4px 4px;
+  direction: rtl;
+}
+
+.mushaf-surah-ornament {
+  margin: 6px 0 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(11, 79, 64, 0.1) 0%, rgba(202, 160, 67, 0.22) 50%, rgba(11, 79, 64, 0.1) 100%);
+  border: 1.5px solid rgba(186, 143, 47, 0.65);
+}
+
+.mushaf-surah-ornament-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(186, 143, 47, 0.55);
+  background: rgba(255, 252, 242, 0.72);
+}
+
+.mushaf-paper-night-emerald .mushaf-surah-ornament-inner {
+  background: rgba(5, 34, 27, 0.82);
+}
+
+.mushaf-surah-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #083e32;
+}
+
+.mushaf-paper-night-emerald .mushaf-surah-name {
+  color: #f3dc9c;
+}
+
+.mushaf-surah-meta-side {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #7c5c19;
+  white-space: nowrap;
+}
+
+.mushaf-paper-night-emerald .mushaf-surah-meta-side {
+  color: rgba(240, 214, 146, 0.82);
+}
+
+.mushaf-bismillah-line {
+  text-align: center;
+  font-size: 1.25em;
+  line-height: 1.9;
+  color: #0a493b;
+  padding: 2px 0 4px;
+}
+
+.mushaf-paper-night-emerald .mushaf-bismillah-line {
+  color: #f0d794;
+}
+
+.mushaf-script-line {
+  width: 100%;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: justify;
+  text-align-last: justify;
+  word-spacing: 0.04em;
+  padding: 0 2px;
+  overflow-wrap: break-word;
+}
+
+.mushaf-script-line.centered-line {
+  text-align: center;
+  text-align-last: center;
+}
+
+.mushaf-ayah-medallion {
+  display: inline-block;
+  font-family: var(--font-arabic);
+  font-size: 0.76em;
+  color: #9e7118;
+  margin-inline: 3px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.mushaf-paper-night-emerald .mushaf-ayah-medallion {
+  color: #e4c36d;
+}
+
+.mushaf-page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1.5px double rgba(176, 132, 42, 0.55);
+}
+
+.mushaf-footer-meta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6b5832;
+}
+
+.mushaf-paper-night-emerald .mushaf-footer-meta {
+  color: rgba(235, 224, 194, 0.76);
+}
+
+.mushaf-page-medallion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #062b22 0%, #0b4c3d 100%);
+  color: #f3d98d;
+  border: 1px solid #d4af55;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Compact Bottom Toolbar */
+.mushaf-immersive-toolbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(5, 36, 29, 0.97) 0%, rgba(3, 24, 19, 0.99) 100%);
+  border-top: 1px solid rgba(226, 194, 115, 0.34);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.28);
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.mushaf-immersive-toolbar.is-hidden {
+  transform: translateY(105%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mushaf-tb-btn {
+  position: relative;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(246, 240, 224, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.mushaf-tb-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.mushaf-tb-btn.is-active {
+  background: rgba(226, 194, 115, 0.18);
+  color: #f4dc95;
+}
+
+.mushaf-quick-popover {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  width: min(360px, calc(100vw - 20px));
+  z-index: 45;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-gold);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+}
+
+.mushaf-restore-chip {
+  position: fixed;
+  right: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 42;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 194, 115, 0.55);
+  background: rgba(5, 36, 29, 0.92);
+  color: #f5df9c;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+
+/* Three-Line Hamburger Tools Drawer */
+.mushaf-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(2, 16, 13, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.mushaf-tools-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(390px, 92vw);
+  z-index: 61;
+  background: linear-gradient(180deg, #04211a 0%, #031914 100%);
+  color: #faf5e8;
+  border-left: 1.5px solid rgba(226, 194, 115, 0.42);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.mushaf-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #062f25 0%, #0a4638 100%);
+  color: #faf5e8;
+  border-bottom: 1px solid rgba(226, 194, 115, 0.35);
+}
+
+.mushaf-drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px;
+  background: rgba(2, 18, 14, 0.88);
+  border-bottom: 1px solid rgba(226, 194, 115, 0.2);
+}
+
+.mushaf-drawer-tab {
+  min-height: 36px;
+  border: 1px solid rgba(226, 194, 115, 0.16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(246, 240, 224, 0.8);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.mushaf-drawer-tab.active {
+  background: linear-gradient(135deg, #0e5847 0%, #0a3f33 100%);
+  color: #f6e2a1;
+  border-color: rgba(226, 194, 115, 0.55);
+}
+
+.mushaf-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mushaf-drawer-card {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 194, 115, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: #faf5e8;
+}
+
+.mushaf-drawer-card .btn:not(.btn-gold):not(.btn-primary) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #faf5e8;
+  border-color: rgba(226, 194, 115, 0.28);
+}
+
+.mushaf-drawer-list-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(226, 194, 115, 0.2);
+  background: rgba(0, 0, 0, 0.22);
+  color: #faf5e8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.mushaf-drawer-list-item.active {
+  border-color: #d4af55;
+  background: rgba(202, 160, 67, 0.22);
+}
+
+/* ================================================================
+   V2.0.0 — HOME QUICK DASHBOARD GRID & MOBILE SAFETY
+   ================================================================ */
+.home-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.home-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border-radius: 15px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  min-width: 0;
+}
+
+.home-quick-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-gold);
+  box-shadow: var(--shadow-md);
+}
+
+.home-quick-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(13, 88, 73, 0.14), rgba(202, 160, 67, 0.2));
+  color: var(--emerald-700);
+}
+
+[data-theme='night'] .home-quick-icon {
+  background: linear-gradient(135deg, rgba(226, 194, 115, 0.16), rgba(14, 102, 85, 0.28));
+  color: var(--gold-400);
+}
+
+@media (max-width: 640px) {
+  .mushaf-book-frame {
+    padding: 8px 8px 10px;
+    border-radius: 12px;
+    min-height: calc(100dvh - 110px);
+  }
+  .mushaf-script-line {
+    text-align: right;
+    text-align-last: right;
+  }
+  .home-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .home-quick-tile {
+    padding: 10px 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .mushaf-hdr-surah {
+    font-size: 0.86rem;
+  }
+  .mushaf-tb-btn {
+    font-size: 0.63rem;
+  }
+}
+

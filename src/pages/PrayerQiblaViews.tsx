@@ -466,13 +466,15 @@ export function PrayerTimesView() {
                     <div className="font-urdu" style={{ fontSize: '0.9rem', color: 'var(--emerald-700)', lineHeight: 1.7 }}>
                       {a.nameUr}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{a.source}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      {a.durationLabel} • {a.licenseLabel}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
                       id={`btn-preview-adhan-${a.id}`}
                       className="btn btn-sm"
-                      onClick={() => toggleAdhanPreview(a.id, a.localUrl)}
+                      onClick={() => toggleAdhanPreview(a.id, a.localUrl || a.remoteUrl)}
                     >
                       {isPlayingThis ? <Pause size={14} /> : <Play size={14} />}
                       <span>{isPlayingThis ? 'Stop Preview' : 'Preview Sound'}</span>

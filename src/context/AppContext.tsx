@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import { loadQuranMeta } from '../services/quranData';
 import {
   exportAllBackupJson,
+  hydrateNativeCriticalState,
   importBackupJson,
   loadBookmarks,
   loadHistory,
@@ -86,12 +87,14 @@ interface AppContextValue {
   openTool: (view: ToolView) => void;
   preferences: AppPreferences;
   updatePreferences: (patch: Partial<AppPreferences>) => void;
+  toggleFavoriteAdhan: (adhanId: string) => void;
   lastRead: LastReadState;
   markReadPosition: (surah: number, ayah: number, page: number, juz: number, countAsProgress?: boolean) => void;
   readingGoal: ReadingGoalState;
   updateDailyTarget: (target: number) => void;
   bookmarks: BookmarkItem[];
   toggleBookmark: (item: Omit<BookmarkItem, 'id' | 'createdAt'>) => boolean;
+  addLabeledBookmark: (item: Omit<BookmarkItem, 'id' | 'createdAt'>) => void;
   removeBookmark: (id: string) => void;
   history: ReadingHistoryItem[];
   clearHistory: () => void;
@@ -208,12 +211,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const cur = navStackRef.current[navStackRef.current.length - 1] || {
         tab: 'home' as AppTab,
         toolView: 'hub' as ToolView,
-        quranViewMode: 'surahs' as QuranViewMode,
+        quranViewMode: 'mushaf' as QuranViewMode,
       };
+      if (tab === 'quran') {
+        const saved = stateRef.current.lastRead;
+        setQuranTarget({
+          surah: saved.surah || 1,
+          ayah: saved.ayah || 1,
+          page: saved.page || 1,
+          juz: saved.juz || 1,
+          mode: 'mushaf',
+          nonce: Date.now(),
+        });
+      }
       pushNavState({
         tab,
         toolView: tab === 'tools' ? 'hub' : cur.toolView,
-        quranViewMode: tab === 'quran' ? (cur.quranViewMode === 'reader' ? 'surahs' : cur.quranViewMode) : cur.quranViewMode,
+        quranViewMode: tab === 'quran' ? 'mushaf' : cur.quranViewMode,
       });
     },
     [pushNavState]
@@ -414,17 +428,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => saveJson('tasbeeh', tasbeeh), [tasbeeh]);
   useEffect(() => saveJson('ramadan', ramadan), [ramadan]);
 
+  // Hydrate critical state from native Android SharedPreferences if newer than web localStorage
+  useEffect(() => {
+    hydrateNativeCriticalState()
+      .then((nativeState) => {
+        if (nativeState.lastRead) {
+          setLastRead((prev) => {
+            const prevTs = Date.parse(prev.updatedAt || '1970-01-01T00:00:00Z') || 0;
+            const natTs = Date.parse(nativeState.lastRead!.updatedAt || '1970-01-01T00:00:00Z') || 0;
+            return natTs > prevTs ? nativeState.lastRead! : prev;
+          });
+        }
+        if (nativeState.bookmarks && nativeState.bookmarks.length > 0) {
+          setBookmarks((prev) => (prev.length === 0 ? nativeState.bookmarks! : prev));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Keep refs of latest state for sync
   const stateRef = useRef({ preferences, lastRead, readingGoal, bookmarks, history, tasbeeh, ramadan });
   stateRef.current = { preferences, lastRead, readingGoal, bookmarks, history, tasbeeh, ramadan };
+  const inFlightSyncRef = useRef(false);
 
   const applyCloudBundle = useCallback((cloud: Awaited<ReturnType<typeof pullUserDataFromCloud>>) => {
     if (!cloud) return;
-    if (cloud.preferences) setPreferences((prev) => ({ ...prev, ...cloud.preferences }));
-    if (cloud.lastRead) setLastRead(cloud.lastRead);
+    if (cloud.preferences) {
+      setPreferences((prev) => ({
+        ...prev,
+        ...cloud.preferences,
+        prayerReminders: {
+          ...prev.prayerReminders,
+          ...(cloud.preferences?.prayerReminders || {}),
+          perPrayerAdhan: {
+            ...prev.prayerReminders.perPrayerAdhan,
+            ...(cloud.preferences?.prayerReminders?.perPrayerAdhan || {}),
+          },
+        },
+        location: { ...prev.location, ...(cloud.preferences?.location || {}) },
+      }));
+    }
+    if (cloud.lastRead && cloud.lastRead.page >= 1 && cloud.lastRead.page <= 604) {
+      // Never overwrite newer local reading progress with stale cloud state
+      setLastRead((prev) => {
+        const prevTs = Date.parse(prev.updatedAt || '1970-01-01T00:00:00Z') || 0;
+        const cloudTs = Date.parse(cloud.lastRead!.updatedAt || '1970-01-01T00:00:00Z') || 0;
+        return cloudTs >= prevTs ? cloud.lastRead! : prev;
+      });
+    }
     if (cloud.readingGoal) setReadingGoal(cloud.readingGoal);
-    if (cloud.bookmarks) setBookmarks(cloud.bookmarks);
-    if (cloud.history) setHistory(cloud.history);
+    if (cloud.bookmarks && cloud.bookmarks.length > 0) setBookmarks(cloud.bookmarks);
+    if (cloud.history && cloud.history.length > 0) setHistory(cloud.history);
     if (cloud.tasbeeh && cloud.tasbeeh.length > 0) setTasbeeh(cloud.tasbeeh);
     if (cloud.ramadanTracker) setRamadan(cloud.ramadanTracker);
   }, []);
@@ -439,6 +493,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSyncStatus((prev) => ({ ...prev, state: 'offline' }));
         return;
       }
+      if (inFlightSyncRef.current) return;
+      inFlightSyncRef.current = true;
       setSyncStatus((prev) => ({ ...prev, state: 'syncing', errorMessage: undefined }));
       try {
         if (direction === 'pull') {
@@ -465,6 +521,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           lastSyncedAt: null,
           errorMessage: err instanceof Error ? err.message : 'Sync failed',
         });
+      } finally {
+        inFlightSyncRef.current = false;
       }
     },
     [user, applyCloudBundle, showToast]
@@ -544,14 +602,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updatePreferences = useCallback(
     (patch: Partial<AppPreferences>) => {
-      setPreferences((prev) => ({
-        ...prev,
-        ...patch,
-        prayerReminders: patch.prayerReminders
-          ? { ...prev.prayerReminders, ...patch.prayerReminders }
-          : prev.prayerReminders,
-        location: patch.location ? { ...prev.location, ...patch.location } : prev.location,
-      }));
+      setPreferences((prev) => {
+        const next: AppPreferences = {
+          ...prev,
+          ...patch,
+          prayerReminders: patch.prayerReminders
+            ? {
+                ...prev.prayerReminders,
+                ...patch.prayerReminders,
+                perPrayerAdhan: patch.prayerReminders.perPrayerAdhan
+                  ? {
+                      ...prev.prayerReminders.perPrayerAdhan,
+                      ...patch.prayerReminders.perPrayerAdhan,
+                    }
+                  : prev.prayerReminders.perPrayerAdhan,
+              }
+            : prev.prayerReminders,
+          location: patch.location ? { ...prev.location, ...patch.location } : prev.location,
+        };
+        saveJson('preferences', next);
+        return next;
+      });
+      scheduleAutoSync();
+    },
+    [scheduleAutoSync]
+  );
+
+  const toggleFavoriteAdhan = useCallback(
+    (adhanId: string) => {
+      setPreferences((prev) => {
+        const current = prev.favoriteAdhanIds || [];
+        const exists = current.includes(adhanId);
+        const nextFavs = exists ? current.filter((id) => id !== adhanId) : [...current, adhanId];
+        const next = { ...prev, favoriteAdhanIds: nextFavs };
+        saveJson('preferences', next);
+        return next;
+      });
       scheduleAutoSync();
     },
     [scheduleAutoSync]
@@ -646,14 +732,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const markReadPosition = useCallback(
     (surah: number, ayah: number, page: number, juz: number, countAsProgress = true) => {
+      const safeSurah = Math.max(1, Math.min(114, surah || 1));
+      const safeAyah = Math.max(1, ayah || 1);
+      const safePage = Math.max(1, Math.min(604, page || 1));
+      const safeJuz = Math.max(1, Math.min(30, juz || 1));
       const nowIso = new Date().toISOString();
-      setLastRead({ surah, ayah, page, juz, updatedAt: nowIso });
+      const nextLastRead: LastReadState = {
+        surah: safeSurah,
+        ayah: safeAyah,
+        page: safePage,
+        juz: safeJuz,
+        updatedAt: nowIso,
+      };
+      // Synchronously persist immediately so sudden app close / refresh never loses last-read progress
+      saveJson('last_read', nextLastRead);
+      setLastRead(nextLastRead);
       setHistory((prev) => {
-        const filtered = prev.filter((h) => !(h.surahNumber === surah && h.ayahNumber === ayah));
-        return [
-          { id: `${surah}:${ayah}:${Date.now()}`, surahNumber: surah, ayahNumber: ayah, juzNumber: juz, pageNumber: page, readAt: nowIso },
+        const filtered = prev.filter((h) => !(h.surahNumber === safeSurah && h.ayahNumber === safeAyah));
+        const nextHist = [
+          {
+            id: `${safeSurah}:${safeAyah}:${Date.now()}`,
+            surahNumber: safeSurah,
+            ayahNumber: safeAyah,
+            juzNumber: safeJuz,
+            pageNumber: safePage,
+            readAt: nowIso,
+          },
           ...filtered,
         ].slice(0, 60);
+        saveJson('history', nextHist);
+        return nextHist;
       });
       if (countAsProgress) {
         setReadingGoal((prev) => {
@@ -667,13 +775,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : dayDiff === 1
             ? prev.streakDays + 1
             : 1;
-          return {
+          const nextGoal = {
             ...prev,
             todayAyahsRead: (isSameDay ? prev.todayAyahsRead : 0) + 1,
             totalAyahsRead: prev.totalAyahsRead + 1,
             streakDays: nextStreak,
             lastActiveDate: today,
           };
+          saveJson('reading_goal', nextGoal);
+          return nextGoal;
         });
       }
       scheduleAutoSync();
@@ -697,17 +807,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const added = !exists;
       setBookmarks((prev) => {
         const existingIdx = prev.findIndex((b) => b.kind === item.kind && b.refId === item.refId);
-        if (existingIdx >= 0) {
-          return prev.filter((_, idx) => idx !== existingIdx);
-        }
-        return [
-          {
-            ...item,
-            id: `${item.kind}-${item.refId}-${Date.now()}`,
-            createdAt: new Date().toISOString(),
-          },
-          ...prev,
-        ];
+        const nextList =
+          existingIdx >= 0
+            ? prev.filter((_, idx) => idx !== existingIdx)
+            : [
+                {
+                  ...item,
+                  id: `${item.kind}-${item.refId}-${Date.now()}`,
+                  createdAt: new Date().toISOString(),
+                },
+                ...prev,
+              ];
+        saveJson('bookmarks', nextList);
+        return nextList;
       });
       scheduleAutoSync();
       return added;
@@ -715,9 +827,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [scheduleAutoSync]
   );
 
+  const addLabeledBookmark = useCallback(
+    (item: Omit<BookmarkItem, 'id' | 'createdAt'>) => {
+      setBookmarks((prev) => {
+        const nextItem: BookmarkItem = {
+          ...item,
+          id: `${item.kind}-${item.refId}-${Date.now()}`,
+          createdAt: new Date().toISOString(),
+        };
+        const withoutSameRef = prev.filter((b) => !(b.kind === item.kind && b.refId === item.refId));
+        const nextList = [nextItem, ...withoutSameRef];
+        saveJson('bookmarks', nextList);
+        return nextList;
+      });
+      scheduleAutoSync();
+    },
+    [scheduleAutoSync]
+  );
+
   const removeBookmark = useCallback(
     (id: string) => {
-      setBookmarks((prev) => prev.filter((b) => b.id !== id));
+      setBookmarks((prev) => {
+        const nextList = prev.filter((b) => b.id !== id);
+        saveJson('bookmarks', nextList);
+        return nextList;
+      });
       scheduleAutoSync();
     },
     [scheduleAutoSync]
@@ -856,12 +990,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       openTool,
       preferences,
       updatePreferences,
+      toggleFavoriteAdhan,
       lastRead,
       markReadPosition,
       readingGoal,
       updateDailyTarget,
       bookmarks,
       toggleBookmark,
+      addLabeledBookmark,
       removeBookmark,
       history,
       clearHistory,
@@ -907,12 +1043,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       openTool,
       preferences,
       updatePreferences,
+      toggleFavoriteAdhan,
       lastRead,
       markReadPosition,
       readingGoal,
       updateDailyTarget,
       bookmarks,
       toggleBookmark,
+      addLabeledBookmark,
       removeBookmark,
       history,
       clearHistory,
