@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -44,6 +44,11 @@ import type {
   TafsirEdition,
   UrduTranslationEdition,
 } from '../types';
+import {
+  MushafCornerOrnament,
+  MushafOpeningBand,
+  MushafSurahBanner,
+} from './MushafOrnament';
 
 interface Props {
   initialPage?: number;
@@ -450,6 +455,189 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
   const translationBadgeCount = (showUrdu ? 1 : 0) + (showEnglish ? 1 : 0);
   const readingPct = Math.round((pageNum / 604) * 100);
 
+  // ================================================================
+  // OPTICAL 15-LINE KFGQPC MADANI MUSHAF LAYOUT ENGINE
+  // Measures actual rendered KFGQPC HAFS line widths in the DOM so every
+  // 15-line Madani Mushaf line fits cleanly on one line across 360px,
+  // 390px, 430px, and desktop viewports with compact natural word spacing.
+  // ================================================================
+  const linesBodyRef = useRef<HTMLDivElement | null>(null);
+  const measureProbeRef = useRef<HTMLDivElement | null>(null);
+  const [fontsReadyTick, setFontsReadyTick] = useState(0);
+  const [viewportTick, setViewportTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) setFontsReadyTick((t) => t + 1);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = linesBodyRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setViewportTick((t) => t + 1));
+    ro.observe(el);
+    const onResize = () => setViewportTick((t) => t + 1);
+    window.addEventListener('resize', onResize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
+  }, [loading, pageNum]);
+
+  interface WordToken {
+    key: string;
+    s: number;
+    a: number;
+    text: string;
+    isEnd: boolean;
+  }
+
+  // Tokenize each verified KFGQPC line into intact connected Arabic words + ayah rosettes
+  const tokenizedEntries = useMemo(() => {
+    if (!pageData) return [];
+    return pageData.lines.map((entry, idx) => {
+      if (entry.type !== 'line') return { entry, idx, tokens: [] as WordToken[] };
+      const tokens: WordToken[] = [];
+      entry.segs.forEach((seg, sIdx) => {
+        if (seg.e) {
+          tokens.push({
+            key: `${seg.s}:${seg.a}:end:${sIdx}`,
+            s: seg.s,
+            a: seg.a,
+            text: seg.t || toArabicIndicDigits(seg.a),
+            isEnd: true,
+          });
+        } else {
+          const words = seg.t.trim().split(/\s+/).filter(Boolean);
+          words.forEach((w, wIdx) => {
+            tokens.push({
+              key: `${seg.s}:${seg.a}:${sIdx}:${wIdx}`,
+              s: seg.s,
+              a: seg.a,
+              text: w,
+              isEnd: false,
+            });
+          });
+        }
+      });
+      return { entry, idx, tokens };
+    });
+  }, [pageData]);
+
+  const [mushafLayout, setMushafLayout] = useState<{
+    pageFontSize: number;
+    lineHeight: number;
+    zoomWrap: boolean;
+    lineStyles: Record<number, { mode: 'justify' | 'center'; fontScale: number }>;
+  }>({
+    pageFontSize: 19,
+    lineHeight: 1.85,
+    zoomWrap: false,
+    lineStyles: {},
+  });
+
+  useLayoutEffect(() => {
+    const bodyEl = linesBodyRef.current;
+    const probeEl = measureProbeRef.current;
+    if (!bodyEl || !probeEl || !pageData || tokenizedEntries.length === 0) return;
+
+    const availW = Math.max(240, bodyEl.clientWidth - 6);
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+    const chromeH = chromeHidden ? 88 : 164;
+    const availH = Math.max(420, vh - chromeH);
+
+    let maxW24 = 0;
+    const widths24: Record<number, number> = {};
+    let scriptCount = 0;
+    let surahBannerCount = 0;
+    let bismillahCount = 0;
+
+    for (const item of tokenizedEntries) {
+      if (item.entry.type === 'surah_header') {
+        surahBannerCount += 1;
+        continue;
+      }
+      if (item.entry.type === 'bismillah') {
+        bismillahCount += 1;
+        continue;
+      }
+      scriptCount += 1;
+      probeEl.textContent = item.tokens.map((t) => t.text).join(' ');
+      const w24 = probeEl.getBoundingClientRect().width;
+      widths24[item.idx] = w24;
+      if (w24 > maxW24) maxW24 = w24;
+    }
+
+    if (maxW24 <= 0) return;
+
+    const userScale = zoom * ((preferences.arabicFontSize || 28) / 28);
+    const zoomWrap = userScale > 1.08;
+
+    let baseSize: number;
+    if (isOpeningDoubleFrame) {
+      const cap = availW < 360 ? 22.5 : availW < 420 ? 24.5 : 30;
+      baseSize = Math.min(24 * (availW / maxW24) * 0.88, cap);
+    } else {
+      const fitW = 24 * (availW / maxW24) * 0.965;
+      const bannerH = surahBannerCount * (availW < 360 ? 34 : 38);
+      const bismH = bismillahCount * 30;
+      const scriptAvailH = Math.max(280, availH - bannerH - bismH);
+      const fitH = scriptAvailH / Math.max(10, scriptCount) / 1.78;
+      baseSize = Math.min(fitW, fitH, availW > 480 ? 28.5 : 23.5);
+    }
+
+    const finalFontSize = Number(
+      Math.max(14.5, Math.min(44, baseSize * (zoomWrap ? userScale : Math.min(1.06, Math.max(0.84, userScale))))).toFixed(2)
+    );
+
+    const lineStyles: Record<number, { mode: 'justify' | 'center'; fontScale: number }> = {};
+    for (const item of tokenizedEntries) {
+      if (item.entry.type !== 'line') continue;
+      const w24 = widths24[item.idx] || 0;
+      const predW = w24 * (finalFontSize / 24);
+      const fillRatio = predW / availW;
+      const tokenCount = item.tokens.length;
+
+      if (isOpeningDoubleFrame || fillRatio < 0.72 || tokenCount <= 3) {
+        const safeScale = !zoomWrap && predW > availW * 0.98 ? Number(((availW * 0.97) / predW).toFixed(3)) : 1;
+        lineStyles[item.idx] = { mode: 'center', fontScale: safeScale };
+      } else {
+        const safeScale = !zoomWrap && predW > availW * 0.985 ? Number(((availW * 0.975) / predW).toFixed(3)) : 1;
+        lineStyles[item.idx] = { mode: 'justify', fontScale: safeScale };
+      }
+    }
+
+    const computedLineHeight = zoomWrap
+      ? arabicLineHeight
+      : isOpeningDoubleFrame
+      ? 2.08
+      : Number(Math.max(1.68, Math.min(2.02, arabicLineHeight - 0.28)).toFixed(2));
+
+    setMushafLayout({
+      pageFontSize: finalFontSize,
+      lineHeight: computedLineHeight,
+      zoomWrap,
+      lineStyles,
+    });
+  }, [
+    pageData,
+    tokenizedEntries,
+    isOpeningDoubleFrame,
+    zoom,
+    preferences.arabicFontSize,
+    arabicLineHeight,
+    chromeHidden,
+    fontsReadyTick,
+    viewportTick,
+  ]);
+
   return (
     <div
       id="madinah-mushaf-container"
@@ -494,7 +682,7 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
           title="Jump to Surah, Para, or Page"
         >
           <div className="mushaf-hdr-surah">
-            <span className="font-quran-ui" dir="rtl">
+            <span className="font-mushaf" dir="rtl">
               {primarySurahMeta?.name || `سورة ${primarySurahNum}`}
             </span>
             <span className="mushaf-hdr-sep">•</span>
@@ -550,12 +738,12 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
           </div>
         ) : (
           <div className="mushaf-stage-inner">
-            {/* AUTHENTIC PRINTED MADINAH MUSHAF PAGE */}
+            {/* AUTHENTIC PRINTED ORNAMENTAL MADANI MUSHAF PAGE */}
             <article
               id="mushaf-page-frame"
               key={pageNum}
               className={`mushaf-book-frame mushaf-paper-${readerTheme} ${
-                isOpeningDoubleFrame ? 'mushaf-opening-frame' : ''
+                isOpeningDoubleFrame ? 'is-opening-frontispiece' : ''
               } ${
                 turnDir === 'next'
                   ? 'mushaf-turn-next'
@@ -564,134 +752,158 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
                   : ''
               }`}
               onClick={(e) => {
-                // Only toggle distraction-free mode if user tapped open space (not a verse/button)
-                if ((e.target as HTMLElement).closest('button, .mushaf-verse-seg, a')) return;
+                // Toggle distraction-free full-screen mode when tapping open page space
+                if ((e.target as HTMLElement).closest('button, .mushaf-word, a')) return;
                 setChromeHidden((h) => !h);
                 setQuickTranslateOpen(false);
               }}
             >
-              {/* Subtle Illuminated Page Ribbon */}
-              <div className="mushaf-page-header" dir="rtl">
-                <div className="mushaf-hdr-pill">
-                  <span className="font-quran-ui">الجزء {toArabicIndicDigits(pageData.j)}</span>
-                </div>
+              {/* Offscreen KFGQPC measurement probe (matches exact font shaping) */}
+              <div
+                ref={measureProbeRef}
+                className="mushaf-measure-probe font-mushaf"
+                dir="rtl"
+                lang="ar"
+                aria-hidden="true"
+              />
 
-                <div className="mushaf-hdr-center">
-                  <span className="font-quran-ui">
+              {/* Delicate Traditional Islamic Tazhib Inner Frame + Four Corner Rosettes */}
+              <div className="mushaf-ornamental-inner">
+                <MushafCornerOrnament position="tl" />
+                <MushafCornerOrnament position="tr" />
+                <MushafCornerOrnament position="bl" />
+                <MushafCornerOrnament position="br" />
+
+                {/* Traditional Printed Madani Top Margin Header */}
+                <div className="mushaf-page-header" dir="rtl">
+                  <div className="mushaf-hdr-pill">
+                    <span className="font-ar-num">الجزء {toArabicIndicDigits(pageData.j)}</span>
+                  </div>
+
+                  <div className="mushaf-running-surah-title font-mushaf">
                     {pageData.surahs
                       .map((sn) => meta?.surahs[sn - 1]?.name || `سورة ${sn}`)
                       .join(' • ')}
-                  </span>
+                  </div>
+
+                  <div className="mushaf-hdr-pill">
+                    <span>
+                      {isUr
+                        ? `م${toArabicIndicDigits(pageData.m)} • ر${toArabicIndicDigits(pageData.r)}`
+                        : `M${pageData.m} • R${pageData.r}`}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="mushaf-hdr-pill">
-                  <span>
-                    {isUr
-                      ? `منزل ${pageData.m} • رکوع ${pageData.r}`
-                      : `M${pageData.m} • R${pageData.r}`}
-                  </span>
-                </div>
-              </div>
+                {/* Illuminated Opening Frontispiece Top Band (Pages 1 & 2) */}
+                {isOpeningDoubleFrame && <MushafOpeningBand placement="top" />}
 
-              {/* 15-LINE MADINAH SCRIPT BODY */}
-              <div
-                className="mushaf-lines-body"
-                dir="rtl"
-                lang="ar"
-                style={{
-                  fontSize: `min(calc(5.4vw * ${zoom.toFixed(2)}), ${Math.round((preferences.arabicFontSize || 28) * zoom)}px)`,
-                  lineHeight: arabicLineHeight,
-                }}
-              >
-                {pageData.lines.map((entry, idx) => {
-                  if (entry.type === 'surah_header') {
-                    const sMeta = meta?.surahs[entry.s - 1];
-                    return (
-                      <div key={`sh-${entry.s}-${idx}`} className="mushaf-surah-ornament">
-                        <div className="mushaf-surah-ornament-inner">
-                          <span className="mushaf-surah-meta-side">
-                            {sMeta?.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
-                          </span>
-                          <span className="mushaf-surah-name font-quran-ui">
-                            {sMeta?.name || `سورة ${entry.s}`}
-                          </span>
-                          <span className="mushaf-surah-meta-side">
-                            آياتها {toArabicIndicDigits(sMeta?.ayahCount || 0)}
-                          </span>
+                {/* AUTHENTIC 15-LINE KFGQPC MADANI SCRIPT BODY */}
+                <div
+                  ref={linesBodyRef}
+                  className="mushaf-lines-body font-mushaf"
+                  dir="rtl"
+                  lang="ar"
+                  style={{
+                    fontSize: `${mushafLayout.pageFontSize}px`,
+                    lineHeight: mushafLayout.lineHeight,
+                  }}
+                >
+                  {tokenizedEntries.map(({ entry, idx, tokens }) => {
+                    if (entry.type === 'surah_header') {
+                      const sMeta = meta?.surahs[entry.s - 1];
+                      return (
+                        <MushafSurahBanner
+                          key={`sh-${entry.s}-${idx}`}
+                          surahNameAr={sMeta?.name || `سورة ${entry.s}`}
+                          revelationAr={sMeta?.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
+                          ayahCountAr={toArabicIndicDigits(sMeta?.ayahCount || 0)}
+                        />
+                      );
+                    }
+
+                    if (entry.type === 'bismillah') {
+                      return (
+                        <div key={`bsm-${entry.s}-${idx}`} className="mushaf-bismillah-line font-mushaf">
+                          بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
                         </div>
-                      </div>
-                    );
-                  }
+                      );
+                    }
 
-                  if (entry.type === 'bismillah') {
+                    const lStyle = mushafLayout.lineStyles[idx] || {
+                      mode: isOpeningDoubleFrame ? 'center' : 'justify',
+                      fontScale: 1,
+                    };
+                    const lineClass = mushafLayout.zoomWrap
+                      ? 'mushaf-script-line line-zoom-wrap'
+                      : `mushaf-script-line ${lStyle.mode === 'center' ? 'line-center' : 'line-justify'}`;
+
                     return (
-                      <div key={`bsm-${entry.s}-${idx}`} className="mushaf-bismillah-line font-quran">
-                        بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                      <div
+                        key={`ln-${entry.n}-${idx}`}
+                        className={lineClass}
+                        data-line-number={entry.n}
+                        style={
+                          !mushafLayout.zoomWrap && lStyle.fontScale < 0.999
+                            ? { fontSize: `${(mushafLayout.pageFontSize * lStyle.fontScale).toFixed(2)}px` }
+                            : undefined
+                        }
+                      >
+                        {tokens.map((tok) => {
+                          const isSelected =
+                            selectedVerse?.s === tok.s && selectedVerse?.a === tok.a;
+                          const isCurrentlyPlaying =
+                            isPlaying &&
+                            playingSurah === tok.s &&
+                            (playbackMode === 'surah' || playingAyah === tok.a);
+                          const isBookmarkedVerse =
+                            tok.isEnd &&
+                            bookmarks.some(
+                              (b) => b.kind === 'ayah' && b.refId === `${tok.s}:${tok.a}`
+                            );
+
+                          return (
+                            <span
+                              key={tok.key}
+                              className={`mushaf-word ${
+                                tok.isEnd ? 'is-ayah-rosette' : ''
+                              } ${isSelected ? 'is-selected' : ''} ${
+                                isCurrentlyPlaying ? 'is-playing' : ''
+                              } ${isBookmarkedVerse ? 'is-bookmarked' : ''}`}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                setSelectedVerse(
+                                  isSelected ? null : { s: tok.s, a: tok.a }
+                                );
+                                markReadPosition(tok.s, tok.a, pageNum, pageData.j, true);
+                              }}
+                              title={`${meta?.surahs[tok.s - 1]?.englishName || `Surah ${tok.s}`} ${tok.s}:${tok.a}`}
+                            >
+                              {tok.text}
+                            </span>
+                          );
+                        })}
                       </div>
                     );
-                  }
+                  })}
+                </div>
 
-                  return (
-                    <div
-                      key={`ln-${entry.n}-${idx}`}
-                      className={`mushaf-script-line ${isOpeningDoubleFrame ? 'centered-line' : ''}`}
-                      data-line-number={entry.n}
-                    >
-                      {entry.segs.map((seg, sIdx) => {
-                        const isSelected =
-                          selectedVerse?.s === seg.s && selectedVerse?.a === seg.a;
-                        const isCurrentlyPlaying =
-                          isPlaying &&
-                          playingSurah === seg.s &&
-                          (playbackMode === 'surah' || playingAyah === seg.a);
-                        const isBookmarkedVerse = bookmarks.some(
-                          (b) => b.kind === 'ayah' && b.refId === `${seg.s}:${seg.a}`
-                        );
+                {/* Illuminated Opening Frontispiece Bottom Band (Pages 1 & 2) */}
+                {isOpeningDoubleFrame && <MushafOpeningBand placement="bottom" />}
 
-                        return (
-                          <span
-                            key={`${seg.s}:${seg.a}:${sIdx}`}
-                            className={`mushaf-verse-seg font-quran ${
-                              seg.e ? 'is-end-marker' : ''
-                            } ${isSelected ? 'is-selected' : ''} ${
-                              isCurrentlyPlaying ? 'is-playing' : ''
-                            } ${isBookmarkedVerse && seg.e ? 'is-bookmarked' : ''}`}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              setSelectedVerse(
-                                isSelected ? null : { s: seg.s, a: seg.a }
-                              );
-                              markReadPosition(seg.s, seg.a, pageNum, pageData.j, true);
-                            }}
-                            title={`${meta?.surahs[seg.s - 1]?.englishName || `Surah ${seg.s}`} ${seg.s}:${seg.a}`}
-                          >
-                            {seg.e ? (
-                              <span className="mushaf-ayah-medallion">
-                                ﴿{toArabicIndicDigits(seg.a)}﴾
-                              </span>
-                            ) : (
-                              `${seg.t} `
-                            )}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Page Footer Medallion */}
-              <div className="mushaf-page-footer">
-                <span className="mushaf-footer-meta">
-                  {isUr ? `پارہ ${pageData.j}` : `Para ${pageData.j}`}
-                </span>
-                <span className="mushaf-page-medallion">
-                  <span className="font-quran-ui">{toArabicIndicDigits(pageData.p)}</span>
-                  <span style={{ fontSize: '0.68rem', opacity: 0.75 }}>/ {pageData.p}</span>
-                </span>
-                <span className="mushaf-footer-meta">
-                  {isUr ? `آیات ${pageData.vCount}` : `${pageData.vCount} Ayahs`}
-                </span>
+                {/* Discreet Traditional Page-Number Medallion Footer */}
+                <div className="mushaf-page-footer">
+                  <span className="mushaf-footer-meta">
+                    {isUr ? `پارہ ${toArabicIndicDigits(pageData.j)}` : `Para ${pageData.j}`}
+                  </span>
+                  <span className="mushaf-page-medallion">
+                    <span className="font-ar-num">{toArabicIndicDigits(pageData.p)}</span>
+                    <span style={{ fontSize: '0.64rem', opacity: 0.78 }}>/ {pageData.p}</span>
+                  </span>
+                  <span className="mushaf-footer-meta align-end">
+                    {isUr ? `آیات ${toArabicIndicDigits(pageData.vCount)}` : `${pageData.vCount} Ayahs`}
+                  </span>
+                </div>
               </div>
             </article>
 
@@ -1219,10 +1431,8 @@ export function MadinahMushafReader({ initialPage, onPageChange }: Props) {
           onClick={() => setChromeHidden(false)}
           aria-label="Show reading controls"
         >
-          <Eye size={14} />
-          <span>
-            {isUr ? `صفحہ ${pageNum}` : `Page ${pageNum} • Show Menu`}
-          </span>
+          <Eye size={13} />
+          <span>{isUr ? 'مینیو' : 'Menu'}</span>
         </button>
       )}
 

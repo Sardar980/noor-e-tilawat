@@ -1,4 +1,12 @@
 @font-face {
+  font-family: 'KFGQPC Uthmanic Hafs';
+  src: url('/fonts/KFGQPC-UthmanicHafs-v18.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'Amiri Quran Local';
   src: url('/fonts/AmiriQuran-Regular.ttf') format('truetype');
   font-weight: 400;
@@ -72,8 +80,9 @@
   /* Typography */
   --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Cormorant Garamond', Georgia, serif;
-  --font-arabic: 'Scheherazade Local', 'Amiri Quran Local', 'Traditional Arabic', serif;
-  --font-quran: 'Amiri Quran Local', 'Scheherazade Local', serif;
+  --font-mushaf: 'KFGQPC Uthmanic Hafs', 'Amiri Quran Local', 'Scheherazade Local', serif;
+  --font-arabic: 'KFGQPC Uthmanic Hafs', 'Scheherazade Local', 'Amiri Quran Local', serif;
+  --font-quran: 'KFGQPC Uthmanic Hafs', 'Amiri Quran Local', 'Scheherazade Local', serif;
   --font-urdu: 'Noto Nastaliq Urdu Local', 'Jameel Noori Nastaleeq', 'Nafees Nastaleeq', serif;
 
   /* Layout */
@@ -1666,8 +1675,19 @@ a {
 }
 
 /* ================================================================
-   V2.0.0 — IMMERSIVE FULL-SCREEN MADANI MUSHAF READER
+   V2.1 — PREMIUM FULL-SCREEN ORNAMENTAL MADANI MUSHAF READER
    ================================================================ */
+.font-mushaf {
+  font-family: var(--font-mushaf);
+  font-feature-settings: "liga" 1, "calt" 1, "mark" 1, "mkmk" 1, "ccmp" 1;
+  text-rendering: optimizeLegibility;
+}
+
+.font-ar-num {
+  font-family: 'Scheherazade Local', 'Amiri Quran Local', serif;
+  font-weight: 700;
+}
+
 .app-shell.is-immersive-mushaf {
   display: block;
   min-height: 100dvh;
@@ -1682,9 +1702,9 @@ a {
 }
 
 .mini-player.mini-player-immersive {
-  left: 10px !important;
-  right: 10px !important;
-  bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
   z-index: 44;
 }
 
@@ -1693,22 +1713,22 @@ a {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #ede5d1;
-  color: #1a211d;
+  background: #eae0c8;
+  color: #161d19;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .immersive-mushaf-root.theme-sepia-parchment {
-  background: #e6d8b9;
-  color: #241c12;
+  background: #dfd0ae;
+  color: #241a0f;
 }
 
 .immersive-mushaf-root.theme-night-emerald {
-  background: #031510;
+  background: #02120e;
   color: #f3ecd9;
 }
 
-/* Minimal 46px Top Header */
+/* Ultra-Clean Discreet Top Header (38px, auto-hideable on tap) */
 .mushaf-immersive-header {
   position: sticky;
   top: 0;
@@ -1716,13 +1736,13 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 46px;
-  padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px;
-  background: linear-gradient(135deg, #05261e 0%, #093d31 100%);
+  gap: 6px;
+  min-height: 38px;
+  padding: calc(2px + env(safe-area-inset-top, 0px)) 6px 2px;
+  background: linear-gradient(135deg, #042119 0%, #08372c 100%);
   color: #faf5e8;
-  border-bottom: 1px solid rgba(226, 194, 115, 0.35);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(212, 175, 85, 0.36);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
   transition: transform 0.22s ease, opacity 0.22s ease;
 }
 
@@ -1736,12 +1756,12 @@ a {
 }
 
 .mushaf-hdr-btn {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
-  border-radius: 10px;
-  border: 1px solid rgba(226, 194, 115, 0.3);
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  border: 1px solid rgba(226, 194, 115, 0.28);
+  background: rgba(255, 255, 255, 0.07);
   color: #f7eed6;
   display: inline-flex;
   align-items: center;
@@ -1760,26 +1780,27 @@ a {
   border: 0;
   color: #faf5e8;
   text-align: center;
-  padding: 2px 4px;
+  padding: 1px 4px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 0;
 }
 
 .mushaf-hdr-surah {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.94rem;
+  font-size: 0.86rem;
   font-weight: 700;
+  line-height: 1.25;
   color: #f4de9f;
 }
 
@@ -1791,53 +1812,39 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 0.7rem;
-  color: rgba(246, 240, 224, 0.88);
+  gap: 5px;
+  font-size: 0.65rem;
+  line-height: 1.15;
+  color: rgba(246, 240, 224, 0.84);
 }
 
-.mushaf-hdr-pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(186, 143, 47, 0.14);
-  border: 1px solid rgba(176, 132, 42, 0.45);
-  color: #0b4c3d;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.mushaf-paper-night-emerald .mushaf-hdr-pill {
-  background: rgba(226, 194, 115, 0.16);
-  border-color: rgba(226, 194, 115, 0.36);
-  color: #f3dc9c;
-}
-
-/* Full-screen Reading Stage */
+/* Full-Screen Reading Stage — Uses Almost Entire Mobile Screen */
 .mushaf-immersive-stage {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 6px calc(62px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 4px calc(48px + env(safe-area-inset-bottom, 0px));
   width: 100%;
   overflow-x: hidden;
 }
 
 .mushaf-immersive-stage.chrome-hidden {
-  padding-top: calc(6px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
 
 .mushaf-stage-inner {
   width: 100%;
-  max-width: 780px;
+  max-width: 640px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1;
 }
 
 .mushaf-loading-box {
-  min-height: 62dvh;
+  min-height: 68dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1847,184 +1854,388 @@ a {
   font-size: 0.9rem;
 }
 
-/* Printed Madani Mushaf Book Frame & Paper Themes */
+/* ================================================================
+   TRADITIONAL ORNAMENTAL MADANI MUSHAF PAGE FRAME (TAZHIB)
+   ================================================================ */
 .mushaf-book-frame {
+  --mushaf-paper-core: #fcf7e8;
+  --mushaf-paper-edge: #f4ead0;
+  --mushaf-ink: #121814;
+  --mushaf-gold-strong: #b88c2e;
+  --mushaf-gold-soft: rgba(206, 166, 74, 0.22);
+  --mushaf-emerald-accent: #0d5444;
+  --mushaf-emerald-deep: #063127;
+  --mushaf-emerald-tint: rgba(11, 79, 64, 0.08);
+  --mushaf-rosette-ink: #8a6014;
+
+  position: relative;
   width: 100%;
-  border-radius: 16px;
-  padding: 10px 10px 12px;
-  border: 2px solid #c59f47;
-  box-shadow: 0 12px 32px rgba(4, 24, 19, 0.16), inset 0 0 0 3px rgba(197, 159, 71, 0.22);
+  min-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  border-radius: 10px;
+  padding: 7px;
+  background:
+    radial-gradient(ellipse at 50% 42%, var(--mushaf-paper-core) 0%, var(--mushaf-paper-edge) 100%);
+  color: var(--mushaf-ink);
+  border: 1.5px solid var(--mushaf-gold-strong);
+  box-shadow:
+    0 10px 28px rgba(4, 24, 19, 0.16),
+    inset 0 0 0 2px var(--mushaf-paper-core),
+    inset 0 0 0 3.2px rgba(13, 84, 68, 0.45);
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 118px);
+  overflow: hidden;
 }
 
-.mushaf-book-frame.mushaf-paper-mushaf-ivory {
-  background: linear-gradient(180deg, #fffdf6 0%, #faf3e0 100%);
-  color: #161d19;
+.mushaf-immersive-stage.chrome-hidden .mushaf-book-frame {
+  min-height: calc(100dvh - 14px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
 
 .mushaf-book-frame.mushaf-paper-sepia-parchment {
-  background: linear-gradient(180deg, #f6ebd1 0%, #eeddb8 100%);
-  color: #241a0f;
-  border-color: #b48a34;
+  --mushaf-paper-core: #f5e8ca;
+  --mushaf-paper-edge: #e9d4a6;
+  --mushaf-ink: #22170b;
+  --mushaf-gold-strong: #a37620;
+  --mushaf-gold-soft: rgba(176, 130, 42, 0.24);
+  --mushaf-emerald-accent: #135342;
+  --mushaf-emerald-deep: #0b3429;
+  --mushaf-emerald-tint: rgba(19, 83, 66, 0.1);
+  --mushaf-rosette-ink: #7d520e;
 }
 
 .mushaf-book-frame.mushaf-paper-night-emerald {
-  background: linear-gradient(180deg, #06211a 0%, #041712 100%);
-  color: #f4eedc;
-  border-color: rgba(212, 175, 85, 0.52);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 3px rgba(212, 175, 85, 0.14);
+  --mushaf-paper-core: #06211a;
+  --mushaf-paper-edge: #031510;
+  --mushaf-ink: #f4eedc;
+  --mushaf-gold-strong: #d4ae54;
+  --mushaf-gold-soft: rgba(212, 174, 84, 0.18);
+  --mushaf-emerald-accent: #228870;
+  --mushaf-emerald-deep: #093d31;
+  --mushaf-emerald-tint: rgba(34, 136, 112, 0.14);
+  --mushaf-rosette-ink: #e5c36d;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 2px #051c16,
+    inset 0 0 0 3px rgba(212, 174, 84, 0.34);
 }
 
-.mushaf-page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 6px 8px;
-  margin-bottom: 6px;
-  border-bottom: 1.5px double rgba(176, 132, 42, 0.55);
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #0e5a49;
-}
-
-.mushaf-paper-night-emerald .mushaf-page-header {
-  color: #e4c677;
-}
-
-.mushaf-lines-body {
+/* Delicate Geometric Tazhib Inner Mat (keeps reading space wide) */
+.mushaf-ornamental-inner {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 2px;
-  padding: 4px 4px;
-  direction: rtl;
+  border-radius: 6px;
+  border: 1.25px solid var(--mushaf-gold-strong);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 10px,
+      rgba(184, 140, 46, 0.045) 10px 11px
+    );
+  background-color: var(--mushaf-paper-core);
+  padding: 5px 7px 6px;
+  box-shadow: inset 0 0 0 2px var(--mushaf-paper-core), inset 0 0 0 2.75px rgba(184, 140, 46, 0.36);
 }
 
-.mushaf-surah-ornament {
-  margin: 6px 0 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(11, 79, 64, 0.1) 0%, rgba(202, 160, 67, 0.22) 50%, rgba(11, 79, 64, 0.1) 100%);
-  border: 1.5px solid rgba(186, 143, 47, 0.65);
+.mushaf-book-frame.is-opening-frontispiece .mushaf-ornamental-inner {
+  padding: 8px 10px 8px;
+  border-width: 1.5px;
+  box-shadow:
+    inset 0 0 0 3px var(--mushaf-paper-core),
+    inset 0 0 0 4.5px var(--mushaf-emerald-accent),
+    inset 0 0 0 6.5px var(--mushaf-paper-core),
+    inset 0 0 0 7.5px rgba(184, 140, 46, 0.55);
 }
 
-.mushaf-surah-ornament-inner {
-  display: flex;
+/* Four Crisp SVG Corner Rosettes */
+.mushaf-corner-ornament {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mushaf-corner-ornament.corner-tl { top: 1px; left: 1px; }
+.mushaf-corner-ornament.corner-tr { top: 1px; right: 1px; transform: scaleX(-1); }
+.mushaf-corner-ornament.corner-bl { bottom: 1px; left: 1px; transform: scaleY(-1); }
+.mushaf-corner-ornament.corner-br { bottom: 1px; right: 1px; transform: scale(-1, -1); }
+
+/* Illuminated Frontispiece Bands (Pages 1 & 2) */
+.mushaf-opening-tazhib {
+  width: 100%;
+  height: 24px;
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+.mushaf-opening-tazhib-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Traditional Printed Madani Running Header Above Script */
+.mushaf-page-header {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  border: 1px dashed rgba(186, 143, 47, 0.55);
-  background: rgba(255, 252, 242, 0.72);
+  gap: 6px;
+  padding: 1px 16px 5px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(184, 140, 46, 0.42);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--mushaf-gold-soft) 50%,
+    transparent 100%
+  );
+  border-radius: 4px 4px 0 0;
 }
 
-.mushaf-paper-night-emerald .mushaf-surah-ornament-inner {
-  background: rgba(5, 34, 27, 0.82);
+.mushaf-page-header::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 1px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--mushaf-emerald-accent) 25%,
+    var(--mushaf-gold-strong) 50%,
+    var(--mushaf-emerald-accent) 75%,
+    transparent 100%
+  );
+  opacity: 0.55;
 }
 
-.mushaf-surah-name {
-  font-size: 1.15rem;
+.mushaf-hdr-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mushaf-emerald-tint);
+  border: 0.9px solid rgba(184, 140, 46, 0.55);
+  color: var(--mushaf-emerald-accent);
+  font-size: 0.68rem;
   font-weight: 700;
-  color: #083e32;
-}
-
-.mushaf-paper-night-emerald .mushaf-surah-name {
-  color: #f3dc9c;
-}
-
-.mushaf-surah-meta-side {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #7c5c19;
+  line-height: 1.45;
   white-space: nowrap;
 }
 
-.mushaf-paper-night-emerald .mushaf-surah-meta-side {
-  color: rgba(240, 214, 146, 0.82);
+.mushaf-paper-night-emerald .mushaf-hdr-pill {
+  color: #f0d793;
+}
+
+.mushaf-running-surah-title {
+  text-align: center;
+  font-size: 0.94rem;
+  line-height: 1.35;
+  color: var(--mushaf-emerald-deep);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mushaf-paper-night-emerald .mushaf-running-surah-title {
+  color: #f4de9f;
+}
+
+/* Authentic Printed Madani Mushaf Surah Header Cartouche */
+.mushaf-surah-cartouche {
+  position: relative;
+  width: 100%;
+  height: 36px;
+  margin: 2px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mushaf-surah-cartouche-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mushaf-surah-cartouche-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 0 12px;
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
+  align-items: center;
+  text-align: center;
+}
+
+.mushaf-surah-title-ar {
+  font-size: 1.04rem;
+  line-height: 1.25;
+  color: var(--mushaf-emerald-deep);
+  white-space: nowrap;
+}
+
+.mushaf-paper-night-emerald .mushaf-surah-title-ar {
+  color: #f5df9c;
+}
+
+.mushaf-surah-side-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--mushaf-rosette-ink);
+  white-space: nowrap;
 }
 
 .mushaf-bismillah-line {
   text-align: center;
-  font-size: 1.25em;
-  line-height: 1.9;
-  color: #0a493b;
-  padding: 2px 0 4px;
+  font-size: 1.02em;
+  line-height: 1.5;
+  color: var(--mushaf-emerald-deep);
+  padding: 1px 0;
+  flex-shrink: 0;
 }
 
 .mushaf-paper-night-emerald .mushaf-bismillah-line {
   color: #f0d794;
 }
 
+/* ================================================================
+   TRUE 15-LINE MADANI MUSHAF SCRIPT CANVAS
+   ================================================================ */
+.mushaf-measure-probe {
+  position: absolute;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.mushaf-lines-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2px 3px 2px;
+  direction: rtl;
+  user-select: text;
+}
+
+.mushaf-book-frame.is-opening-frontispiece .mushaf-lines-body {
+  justify-content: space-evenly;
+  padding: 6px 8px;
+}
+
 .mushaf-script-line {
   width: 100%;
   direction: rtl;
-  unicode-bidi: isolate;
-  text-align: justify;
-  text-align-last: justify;
-  word-spacing: 0.04em;
-  padding: 0 2px;
-  overflow-wrap: break-word;
-}
-
-.mushaf-script-line.centered-line {
-  text-align: center;
-  text-align-last: center;
-}
-
-.mushaf-ayah-medallion {
-  display: inline-block;
-  font-family: var(--font-arabic);
-  font-size: 0.76em;
-  color: #9e7118;
-  margin-inline: 3px;
-  cursor: pointer;
-  vertical-align: middle;
-}
-
-.mushaf-paper-night-emerald .mushaf-ayah-medallion {
-  color: #e4c36d;
-}
-
-.mushaf-page-footer {
   display: flex;
-  align-items: center;
+  flex-direction: row;
+  align-items: baseline;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  padding: 0 1px;
+}
+
+.mushaf-script-line.line-justify {
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1.5px double rgba(176, 132, 42, 0.55);
+}
+
+.mushaf-script-line.line-center {
+  justify-content: center;
+  gap: 0.24em;
+}
+
+.mushaf-script-line.line-zoom-wrap {
+  white-space: normal;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 0.26em;
+}
+
+.mushaf-word {
+  display: inline-block;
+  direction: rtl;
+  unicode-bidi: isolate;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 0.5px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mushaf-word.is-selected {
+  background: rgba(202, 160, 67, 0.26);
+}
+
+.mushaf-word.is-playing {
+  background: rgba(13, 88, 73, 0.2);
+}
+
+.mushaf-paper-night-emerald .mushaf-word.is-playing {
+  background: rgba(226, 194, 115, 0.22);
+}
+
+/* Native KFGQPC Petaled Ayah End Rosette */
+.mushaf-word.is-ayah-rosette {
+  color: var(--mushaf-rosette-ink);
+  font-size: 0.94em;
+  padding: 0 1px;
+}
+
+.mushaf-word.is-ayah-rosette.is-bookmarked {
+  color: var(--mushaf-emerald-accent);
+  text-shadow: 0 0 8px rgba(202, 160, 67, 0.45);
+}
+
+/* Discreet Traditional Page-Number Footer Medallion */
+.mushaf-page-footer {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 4px 16px 1px;
+  border-top: 1px solid rgba(184, 140, 46, 0.42);
 }
 
 .mushaf-footer-meta {
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   font-weight: 700;
-  color: #6b5832;
+  color: var(--mushaf-rosette-ink);
+  opacity: 0.9;
 }
 
-.mushaf-paper-night-emerald .mushaf-footer-meta {
-  color: rgba(235, 224, 194, 0.76);
+.mushaf-footer-meta.align-end {
+  text-align: right;
 }
 
 .mushaf-page-medallion {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 3px 16px;
+  gap: 4px;
+  padding: 1px 12px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #062b22 0%, #0b4c3d 100%);
-  color: #f3d98d;
-  border: 1px solid #d4af55;
-  font-size: 0.82rem;
-  font-weight: 700;
+  background: linear-gradient(135deg, var(--mushaf-emerald-deep) 0%, var(--mushaf-emerald-accent) 100%);
+  color: #f4de9c;
+  border: 1px solid var(--mushaf-gold-strong);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  box-shadow: 0 2px 6px rgba(4, 24, 19, 0.16);
 }
 
-/* Compact Bottom Toolbar */
+/* Compact Discreet Bottom Toolbar (44px) */
 .mushaf-immersive-toolbar {
   position: fixed;
   left: 0;
@@ -2033,11 +2244,11 @@ a {
   z-index: 40;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, rgba(5, 36, 29, 0.97) 0%, rgba(3, 24, 19, 0.99) 100%);
-  border-top: 1px solid rgba(226, 194, 115, 0.34);
-  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.28);
+  gap: 2px;
+  padding: 3px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(4, 33, 25, 0.97) 0%, rgba(3, 21, 16, 0.99) 100%);
+  border-top: 1px solid rgba(212, 175, 85, 0.34);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.24);
   transition: transform 0.22s ease, opacity 0.22s ease;
 }
 
@@ -2049,20 +2260,20 @@ a {
 
 .mushaf-tb-btn {
   position: relative;
-  min-height: 44px;
+  min-height: 38px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: rgba(246, 240, 224, 0.88);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  font-size: 0.68rem;
+  gap: 1px;
+  font-size: 0.64rem;
   font-weight: 600;
   cursor: pointer;
-  padding: 4px 2px;
+  padding: 3px 2px;
 }
 
 .mushaf-tb-btn:disabled {
@@ -2092,21 +2303,21 @@ a {
 
 .mushaf-restore-chip {
   position: fixed;
-  right: 14px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 42;
-  padding: 8px 14px;
+  padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid rgba(226, 194, 115, 0.55);
-  background: rgba(5, 36, 29, 0.92);
+  background: rgba(5, 36, 29, 0.88);
   color: #f5df9c;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
 }
 
 /* Three-Line Hamburger Tools Drawer */
@@ -2271,13 +2482,29 @@ a {
 
 @media (max-width: 640px) {
   .mushaf-book-frame {
-    padding: 8px 8px 10px;
-    border-radius: 12px;
-    min-height: calc(100dvh - 110px);
+    padding: 5px;
+    border-radius: 8px;
+    min-height: calc(100dvh - 88px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
-  .mushaf-script-line {
-    text-align: right;
-    text-align-last: right;
+  .mushaf-ornamental-inner {
+    padding: 4px 5px 5px;
+  }
+  .mushaf-corner-ornament {
+    width: 20px;
+    height: 20px;
+  }
+  .mushaf-surah-cartouche {
+    height: 33px;
+  }
+  .mushaf-surah-cartouche-content {
+    grid-template-columns: 48px 1fr 48px;
+    padding: 0 8px;
+  }
+  .mushaf-surah-title-ar {
+    font-size: 0.96rem;
+  }
+  .mushaf-surah-side-tag {
+    font-size: 0.58rem;
   }
   .home-quick-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2288,12 +2515,26 @@ a {
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 370px) {
   .mushaf-hdr-surah {
-    font-size: 0.86rem;
+    font-size: 0.8rem;
   }
   .mushaf-tb-btn {
-    font-size: 0.63rem;
+    font-size: 0.6rem;
+  }
+  .mushaf-page-header {
+    padding: 1px 12px 4px;
+  }
+  .mushaf-hdr-pill {
+    font-size: 0.62rem;
+    padding: 1px 5px;
+  }
+  .mushaf-running-surah-title {
+    font-size: 0.86rem;
+  }
+  .mushaf-surah-cartouche {
+    height: 30px;
   }
 }
+
 

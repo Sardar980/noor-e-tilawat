@@ -1,7 +1,7 @@
 {
   "name": "noor-e-tilawat",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "نورِ تلاوت | NOOR-E-TILAWAT — Complete Premium Islamic Quran, Audio, Urdu Translation & Tafseer, Prayer Times, Qibla & Worship Application",
   "type": "module",
   "scripts": {
